@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { isApp } from '../native/platform';
 
 // A small bar when a newer version has been deployed.
 //
@@ -18,6 +19,9 @@ export default function UpdateBanner() {
   const mine = useRef(null);
 
   useEffect(() => {
+    // Inside the iPhone app the Hub is bundled, and updates arrive a different
+    // way, so the website's "new version" bar never applies.
+    if (isApp) return undefined;
     let alive = true;
 
     const check = async () => {

@@ -1,5 +1,6 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { getAuth, initializeAuth, indexedDBLocalPersistence } from 'firebase/auth';
+import { isApp } from './native/platform';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
@@ -22,8 +23,18 @@ const firebaseConfig = {
 // one was left behind and referenced nowhere.
 const primaryApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
-// Web persistence is automatic/built-in with getAuth — no AsyncStorage
-// adapter needed here, unlike the React Native version.
-export const auth = getAuth(primaryApp);
+// In a browser, getAuth picks its own storage. Inside the iPhone app it can
+// hang at start-up looking for browser pop-up helpers that aren't there, so
+// the app says plainly: keep the sign-in in IndexedDB. (initializeAuth throws
+// if auth already exists, e.g. after a hot reload, so fall back to getAuth.)
+function makeAuth() {
+  if (!isApp) return getAuth(primaryApp);
+  try {
+    return initializeAuth(primaryApp, { persistence: indexedDBLocalPersistence });
+  } catch {
+    return getAuth(primaryApp);
+  }
+}
+export const auth = makeAuth();
 export const db = getFirestore(primaryApp);
 export const storage = getStorage(primaryApp);
