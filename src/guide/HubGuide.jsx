@@ -143,6 +143,20 @@ function GuideInner() {
 
   const matches = useMemo(() => (q.trim().length >= 2 && !busy ? liveMatches(q, ctx) : []), [q, busy, ctx]);
 
+  // On a phone the Guide is opened from the Home header (Nov 2026), and the
+  // bottom bar steps aside while it's open.
+  useEffect(() => {
+    const openIt = () => setOpen(true);
+    window.addEventListener('hub:guide-open', openIt);
+    return () => window.removeEventListener('hub:guide-open', openIt);
+  }, []);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (open) root.setAttribute('data-guide-open', '');
+    else root.removeAttribute('data-guide-open');
+    return () => root.removeAttribute('data-guide-open');
+  }, [open]);
+
   // ⌘K / Ctrl+K, and Escape.
   useEffect(() => {
     const onKey = (e) => {
@@ -257,7 +271,7 @@ function GuideInner() {
   return (
     <>
       {open ? <div style={s.scrim} onClick={() => setOpen(false)} aria-hidden="true" /> : null}
-      <button
+      {isNarrow ? null : <button
         style={{ ...s.orbBtn, ...pos, ...(open ? s.orbBtnHidden : {}) }}
         onClick={() => setOpen(true)}
         onMouseEnter={() => setMood((m) => (m === 'idle' ? 'listen' : m))}
@@ -266,14 +280,18 @@ function GuideInner() {
         title="Ask the Hub  ⌘K"
       >
         <Orb mood={open ? 'idle' : mood} size={isNarrow ? 46 : 52} stir={!open} />
-      </button>
+      </button>}
 
       <section
-        style={{ ...s.panel, ...(isNarrow ? s.panelNarrow : {}), ...(open ? s.panelOpen : s.panelShut) }}
+        style={{ ...s.panel, ...(isNarrow ? s.panelNarrow : {}), ...(open ? s.panelOpen : isNarrow ? s.sheetShut : s.panelShut) }}
         aria-label="Hub Guide"
         data-guide-panel=""
+        data-sheet={isNarrow ? '' : undefined}
         aria-hidden={open ? undefined : true}
       >
+        {isNarrow ? (
+          <button style={s.grabber} onClick={() => setOpen(false)} aria-label="Close the Guide"><span style={s.grabberBar} /></button>
+        ) : null}
         <div style={s.head}>
           <Orb mood={mood} size={40} />
           <div style={{ minWidth: 0 }}>
@@ -394,7 +412,11 @@ const s = {
     display: 'flex', flexDirection: 'column', borderRadius: 26, background: 'var(--bg-sidebar)', border: '1px solid var(--glass-edge)',
     transformOrigin: 'bottom right', transition: 'transform 0.42s cubic-bezier(0.22,1,0.36,1), opacity 0.22s ease',
   },
-  panelNarrow: { left: 8, right: 8, width: 'auto', maxWidth: 'none', top: 'calc(56px + env(safe-area-inset-top, 0px))', bottom: 'calc(8px + env(safe-area-inset-bottom, 0px))' },
+  // On a phone: a sheet that slides up from the bottom edge (Nov 2026).
+  panelNarrow: { left: 0, right: 0, width: 'auto', maxWidth: 'none', top: 'calc(70px + env(safe-area-inset-top, 0px))', bottom: 0, borderRadius: '30px 30px 0 0', paddingBottom: 'env(safe-area-inset-bottom, 0px)', transition: 'transform 0.5s cubic-bezier(0.2,0.9,0.2,1), opacity 0.2s ease' },
+  sheetShut: { transform: 'translateY(105%)', opacity: 1, pointerEvents: 'none' },
+  grabber: { alignSelf: 'center', width: 64, height: 22, border: 0, background: 'none', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
+  grabberBar: { width: 40, height: 5, borderRadius: 3, background: 'var(--text-quaternary)' },
   panelOpen: { transform: 'none', opacity: 1, pointerEvents: 'auto' },
   panelShut: { transform: 'translateY(18px) scale(0.94)', opacity: 0, pointerEvents: 'none' },
   head: { display: 'flex', alignItems: 'center', gap: 12, padding: '14px 14px 12px 16px', borderBottom: '1px solid var(--border)' },

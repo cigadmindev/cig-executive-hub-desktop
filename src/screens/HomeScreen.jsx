@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { usePageWidth } from '../hooks/usePageWidth';
 import { useIsNarrow } from '../hooks/useIsNarrow';
+import { NotificationsBell } from '../components/NotificationsPanel';
+import Orb from '../guide/Orb';
 import { useNavigate , Link } from 'react-router-dom';
 import { MySpaceCard } from './MySpaceScreen';
 import RequestPill from '../components/RequestPill';
@@ -239,7 +241,15 @@ export default function HomeScreen() {
       <header style={styles.hero}>
         <div style={styles.heroTop}>
           <p style={styles.date}>{today}</p>
-          {newButton}
+          {isNarrow ? (
+            <div style={styles.headActions}>
+              <button type="button" className="hub-round" style={styles.guideRound} onClick={() => window.dispatchEvent(new Event('hub:guide-open'))} aria-label="Ask the Hub">
+                <Orb size={30} />
+              </button>
+              <NotificationsBell round onClick={() => window.dispatchEvent(new Event('hub:notifications-open'))} />
+              {newButton}
+            </div>
+          ) : newButton}
         </div>
         <h1 style={isNarrow ? styles.greetingNarrow : styles.greeting}>{greeting}, {firstName}.</h1>
         <p style={styles.needLine}>
@@ -480,6 +490,8 @@ const styles = {
   newItemSub: { fontSize: 12.5, color: 'var(--text-tertiary)' },
   date: { margin: 0, fontSize: 15, fontWeight: 600, color: 'var(--text-tertiary)' },
   greeting: { margin: 0, fontSize: 50, fontWeight: 800, letterSpacing: -1.6, lineHeight: 1.04, color: 'var(--text-primary)' },
+  headActions: { display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 },
+  guideRound: { width: 44, height: 44, borderRadius: 22, border: 0, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(60% 45% at 32% 22%, rgba(255,255,255,0.28), rgba(255,255,255,0) 70%), radial-gradient(circle at 50% 50%, #26343a, #121719)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.3), inset 0 3px 6px rgba(255,255,255,0.18), 0 8px 18px rgba(20,24,32,0.25)', cursor: 'pointer', flexShrink: 0, WebkitTapHighlightColor: 'transparent' },
   greetingNarrow: { margin: 0, fontSize: 34, fontWeight: 800, letterSpacing: -1.1, lineHeight: 1.06, color: 'var(--text-primary)' },
   needLine: { margin: '2px 0 0', fontSize: 16, color: 'var(--text-tertiary)' },
 

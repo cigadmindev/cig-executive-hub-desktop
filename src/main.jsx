@@ -6,8 +6,10 @@ import './index.css';
 import './lib/modalKeys';
 import './lib/scrollReveal';
 import './lib/rowPill';
+import { initApp } from './native/app';
 
 initSentry();
+initApp();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

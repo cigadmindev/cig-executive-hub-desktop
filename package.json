@@ -1,7 +1,7 @@
 {
   "name": "cig-executive-hub-desktop",
   "version": "1.0.3",
-  "description": "CIG Executive Hub — Mac & Windows desktop app",
+  "description": "CIG Executive Hub \u2014 Mac & Windows desktop app",
   "author": "Culinary Innovations Group",
   "main": "electron/main.js",
   "private": true,
@@ -24,7 +24,13 @@
     "firebase": "^10.14.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.26.0"
+    "react-router-dom": "^6.26.0",
+    "@capacitor/browser": "^8.0.0",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/share": "^8.0.0",
+    "@capacitor/haptics": "^8.0.0",
+    "@capacitor/keyboard": "^8.0.0",
+    "@capacitor/status-bar": "^8.0.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.2",

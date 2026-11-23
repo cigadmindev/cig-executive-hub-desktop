@@ -1,5 +1,5 @@
 import ViewAsBar from '../components/ViewAsBar';
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import UpdateBanner from '../components/UpdateBanner';
 import NotificationsPanel, { NotificationsBell } from '../components/NotificationsPanel';
 import { NavLink, useLocation } from 'react-router-dom';
@@ -43,6 +43,12 @@ export default function AppLayout({ children }) {
     timers.current.intent = setTimeout(() => setFlyoutState(open), delay);
   };
   const [notifOpen, setNotifOpen] = useState(false);
+  // The bell in the phone Home header opens the same panel (Nov 2026).
+  useEffect(() => {
+    const openIt = () => setNotifOpen(true);
+    window.addEventListener('hub:notifications-open', openIt);
+    return () => window.removeEventListener('hub:notifications-open', openIt);
+  }, []);
   // Each page settles in when you arrive on it (28 Oct 2026). The page itself
   // is animated in place - nothing is re-mounted, so no page loses its state.
   const { pathname } = useLocation();
@@ -135,7 +141,6 @@ export default function AppLayout({ children }) {
           <ViewAsBar />
           <PageWidthContext.Provider value={pageWidth}>{children}</PageWidthContext.Provider>
         </div>
-        <NotificationsBell floating onClick={() => setNotifOpen(true)} />
         <BottomBar
           homeBadge={anyEventNeedsMyJob}
           messagesBadge={unreadCount > 0}

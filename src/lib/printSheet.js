@@ -1,3 +1,5 @@
+import { isApp } from '../native/platform';
+import { HubPrint } from '../native/app';
 // Printed documents from the Hub, in the CIG Concepts look (18 Oct 2026):
 // Poppins, black text, burgundy eyebrow and section labels, a square-cornered
 // double-line frame inset from the page edge, and "CIG Concepts" bottom left
@@ -187,6 +189,18 @@ const header = ({ eyebrow, title, subtitle, lede, dividerWidth }) =>
 const contHeader = ({ eyebrow, title }) => `<div class="eyebrow">${esc(eyebrow)}</div><p class="cont">${esc(title)}, continued</p>`;
 
 function open(tabTitle, barText, extraCss, docs) {
+  // In the iPhone app there are no tabs: the same page goes straight to the
+  // iPhone print sheet, which can also save or share it (Nov 2026).
+  if (isApp) {
+    const json = JSON.stringify(docs).replace(/</g, '\\u003c');
+    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(tabTitle)}</title>${FONT}<style>${CSS}${extraCss} .bar{display:none!important}</style></head><body>
+    <div class="pages"></div>
+    <script type="application/json" id="docs">${json}<\/script>
+    ${PAGINATE.replace('setTimeout(function () { window.print(); }, 400);', '')}
+  </body></html>`;
+    HubPrint.printHtml({ html, title: tabTitle }).catch(() => {});
+    return true;
+  }
   const w = window.open('', '_blank');
   // Blocked by the browser: the caller says so with its own dialog.
   if (!w) return false;

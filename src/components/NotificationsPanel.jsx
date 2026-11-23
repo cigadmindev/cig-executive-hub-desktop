@@ -181,8 +181,17 @@ export default function NotificationsPanel({ onClose }) {
 }
 
 /** The bell, with a dot when anything is unread. */
-export function NotificationsBell({ onClick, floating = false }) {
+export function NotificationsBell({ onClick, floating = false, round = false }) {
   const { unreadCount } = useNotifications();
+  if (round) {
+    // Phone Home header (Nov 2026): a small glass ball, like the bottom bar's.
+    return (
+      <button type="button" className="hub-round" style={styles.bellRound} onClick={onClick} aria-label={unreadCount > 0 ? unreadCount + ' unread notifications' : 'Notifications'}>
+        <Icon name="bell" size={20} color="var(--text-primary)" />
+        {unreadCount > 0 ? <span style={styles.dotRound} /> : null}
+      </button>
+    );
+  }
   return (
     <button
       style={floating ? styles.bellFloating : styles.bell}
@@ -236,5 +245,7 @@ const styles = {
 
   // On a phone: floating above the bottom bar, bottom right.
   bellFloating: { position: 'fixed', right: 14, bottom: 104, zIndex: 60, /* above the bottom bar, under every pop-up */ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, borderRadius: 22, border: '1.4px solid rgba(255, 255, 255, calc(var(--bar-rim, 1) * 0.85))', background: 'linear-gradient(180deg, color-mix(in srgb, var(--bar-sheen) 78%, transparent), color-mix(in srgb, var(--bar-sheen) 50%, transparent))', backdropFilter: 'blur(26px) saturate(190%) brightness(1.04)', WebkitBackdropFilter: 'blur(26px) saturate(190%) brightness(1.04)', boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, calc(var(--bar-rim, 1) * 0.6)), 0 10px 22px rgba(30, 40, 60, 0.14)', cursor: 'pointer' },
+  bellRound: { position: 'relative', width: 44, height: 44, borderRadius: 22, border: 0, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--ball-fill)', boxShadow: 'var(--ball-shadow)', cursor: 'pointer', flexShrink: 0, WebkitTapHighlightColor: 'transparent' },
+  dotRound: { position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, background: 'var(--danger)', boxShadow: '0 0 0 1.5px var(--bg-elevated)' },
   dotFloating: { position: 'absolute', top: 9, right: 10, width: 7, height: 7, borderRadius: 4, background: 'var(--danger)' },
 };
