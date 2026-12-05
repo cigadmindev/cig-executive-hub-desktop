@@ -62,7 +62,8 @@ service cloud.firestore {
         'Culinary Director': 'culinary', 'Culinary Manager': 'culinary', 'Beverage Manager': 'beverage',
         'General Manager': 'gm', 'Assistant Manager': 'agm', 'Kitchen Manager': 'km', 'Executive Chef': 'chef',
         'Sous Chef': 'sous', 'Catering & Events': 'catering', 'IT & Training': 'it', 'Marketing': 'marketing',
-        'Communications': 'marketing', 'Videographer': 'video', 'HR': 'hr', 'Real Estate': 'realestate'
+        'Communications': 'marketing', 'Videographer': 'video', 'HR': 'hr', 'Real Estate': 'realestate',
+        'Investor': 'investor'
       }.get(job, 'none');
     }
     // The Daily checklists column (14 Oct 2026), read live like the
@@ -81,7 +82,7 @@ service cloud.firestore {
     function checklistDefault(row) {
       return {
         'owner': 'tick', 'coo': 'edit', 'financials': 'view', 'culinary': 'edit', 'beverage': 'edit',
-        'km': 'tick', 'realestate': 'view'
+        'km': 'tick', 'realestate': 'view', 'investor': 'view'
       }.get(row, 'none');
     }
     function checklistLevel() {
@@ -119,7 +120,7 @@ service cloud.firestore {
     }
     // Device requests: View sees every request, Approve decides.
     function deviceLevel() {
-      return colLevel('deviceRequests', { 'coo': 'approve', 'it': 'view', 'marketing': 'none', 'video': 'none', 'realestate': 'none', '*': 'ask' });
+      return colLevel('deviceRequests', { 'coo': 'approve', 'it': 'view', 'investor': 'view', 'marketing': 'none', 'video': 'none', 'realestate': 'none', '*': 'ask' });
     }
     // Catering: View sees and adds at their places, Claim works them.
     function cateringLevel() {
@@ -127,7 +128,7 @@ service cloud.firestore {
     }
     // Availability: Team sees the team, Approve decides time off.
     function availabilityLevel() {
-      return colLevel('availability', { 'coo': 'approve', 'owner': 'team', 'financials': 'team', 'culinary': 'team', 'beverage': 'team', 'gm': 'team', 'it': 'team', 'hr': 'team', 'marketing': 'none', 'video': 'none', 'realestate': 'none', '*': 'own' });
+      return colLevel('availability', { 'coo': 'approve', 'owner': 'team', 'financials': 'team', 'culinary': 'team', 'beverage': 'team', 'gm': 'team', 'it': 'team', 'hr': 'team', 'investor': 'team', 'marketing': 'none', 'video': 'none', 'realestate': 'none', '*': 'own' });
     }
     // Event requests: Approve decides.
     function eventsLevel() {
@@ -135,7 +136,7 @@ service cloud.firestore {
     }
     // Renewals: Full does the renewal work.
     function renewalsLevel() {
-      return colLevel('renewals', { 'coo': 'full', 'gm': 'full', 'it': 'full', 'owner': 'view', 'culinary': 'view', 'beverage': 'view', 'agm': 'view', 'km': 'view', 'chef': 'view', 'realestate': 'view', '*': 'none' });
+      return colLevel('renewals', { 'coo': 'full', 'gm': 'full', 'it': 'full', 'owner': 'view', 'culinary': 'view', 'beverage': 'view', 'agm': 'view', 'km': 'view', 'chef': 'view', 'realestate': 'view', 'investor': 'view', '*': 'none' });
     }
     // Operational POC: Full fills in, adds and removes contacts.
     // A login switched to "assigned work only" (16 Oct 2026, Ben), on a record
@@ -167,6 +168,13 @@ service cloud.firestore {
     function isFinance() {
       return isLive() &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.job == 'Financials';
+    }
+
+    // Investors (5 Dec 2026): read every receipt, change nothing. Kept apart
+    // from isFinance so none of Finance's powers come with it.
+    function isInvestor() {
+      return isLive() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.job == 'Investor';
     }
 
     // Expense receipts. The only collection here where signed-in is not
@@ -516,9 +524,9 @@ service cloud.firestore {
     // Who sees a receipt (10 Oct 2026): the person who filed it; the COO,
     // for receipts filed from the restaurants and Catering & Events
     // (submitterLevel 'store', stamped by the server) - never an executive's;
-    // Finance and admins, everything.
+    // Finance and admins, everything. Investors read everything (5 Dec 2026).
     match /expenseReceipts/{receiptId} {
-      allow read: if isAdmin() || isFinance() ||
+      allow read: if isAdmin() || isFinance() || isInvestor() ||
         (isSignedIn() && resource.data.submittedByUid == request.auth.uid) ||
         (isCoo() && resource.data.submitterLevel == 'store');
       // Every change goes through the server (9 Oct 2026): filing
@@ -925,9 +933,12 @@ service cloud.firestore {
       allow read: if isAdminOrExecutive() || (isSignedIn() && resource.data.brandId in myBrands());
       // "Checked for this area" (16 Oct 2026) and "marked open" (18 Oct 2026)
       // are set and cleared by admins only.
+      // Investors read these but never change them (5 Dec 2026).
       allow create: if (isAdminOrExecutive() || (isSignedIn() && request.resource.data.brandId in myBrands()))
+        && !isInvestor()
         && (isAdmin() || !request.resource.data.keys().hasAny(['checkedForArea', 'operating']));
       allow update: if (isAdminOrExecutive() || (isSignedIn() && request.resource.data.brandId in myBrands()))
+        && !isInvestor()
         && (isAdmin() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['checkedForArea', 'operating']));
       allow delete: if isAdmin();
     }
