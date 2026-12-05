@@ -43,7 +43,7 @@ export default function ExpensesScreen() {
   const isNarrow = useTight(900);
   const { getByBrand } = useCustomLocations();
   const {
-    receipts, reports, seesAll, seesStores, loading, periods, accounts,
+    receipts, reports, seesAll, seesStores, readsAll, loading, periods, accounts,
     submitReceipt, editReceipt, recodeReceipt, voidReceipt, isEditable, getImageUrls,
     downloadReport, rebuildPeriod, movePeriod, addAccount, setAccountRetired,
     entities, myDefaultEntity, defaults, addEntity, setDefaultEntity,
@@ -56,7 +56,9 @@ export default function ExpensesScreen() {
   const lastPeriod = currentPeriod ? [...periods].reverse().find((p) => p.endKey < currentPeriod.startKey) ?? null : null;
   const storeUser = isStoreLevel(user);
   // Sees other people's receipts: Finance and admins all; the COO the stores'.
-  const seesOthers = seesAll || seesStores;
+  // Investors all of them, to read (5 Dec 2026) - none of Finance's tools.
+  const readsOnly = readsAll && !seesAll;
+  const seesOthers = seesAll || seesStores || readsOnly;
 
   // Every location in the Hub, open or opening, after Corporate.
   const locations = useMemo(
@@ -84,7 +86,7 @@ export default function ExpensesScreen() {
         ['voided', 'Voided', (r) => r.voided],
         ['all', 'All', () => true],
       ]
-    : seesStores
+    : seesStores || readsOnly
     ? [
         ['current', 'This period', (r) => inPeriod(currentPeriod)(r) && !r.voided],
         ['last', 'Last period', (r) => inPeriod(lastPeriod)(r) && !r.voided],
@@ -457,6 +459,8 @@ export default function ExpensesScreen() {
         subtitle={
           seesAll
             ? "Everyone's receipts, coded to Sam's accounts, and each period's report."
+            : readsOnly
+            ? "Everyone's receipts, to look through. Finance codes them and makes each period's report."
             : seesStores
             ? "Receipts from the restaurants and Catering & Events, plus your own. Other executives' receipts aren't shown here."
             : "Receipts for things you've already paid for. They go to Finance in each period's report."

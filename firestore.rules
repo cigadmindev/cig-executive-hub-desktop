@@ -114,7 +114,7 @@ service cloud.firestore {
     // Folders including Financials, or the folder given by an approved
     // access request.
     function seesFinancials() {
-      let f = colLevel('folders', { 'owner': 'all', 'coo': 'all', 'financials': ['financials'], 'culinary': 'all', 'beverage': 'all', 'gm': 'all', 'it': 'all', '*': [] });
+      let f = colLevel('folders', { 'owner': 'all', 'coo': 'all', 'financials': ['financials'], 'culinary': 'all', 'beverage': 'all', 'gm': 'all', 'it': 'all', 'investor': 'all', '*': [] });
       return isLive() && (me().role == 'admin' || f == 'all' || (f is list && 'financials' in f)
         || 'financials' in me().get('permissions', {}).get('extraFolders', []));
     }

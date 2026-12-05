@@ -62,11 +62,12 @@ export const ROWS = [
   { id: 'video', label: 'Videographer', jobs: ['Videographer'], d: r('brands', ['marketing'], 'none', 'full', 'none', 'none', 'full', 'none', 'none', 'own', 'none', 'none', 'none', 'raise', 'none', 'read', 'none') },
   { id: 'hr', label: 'HR', jobs: ['HR'], d: r('all', ['staffing'], 'none', 'full', 'none', 'none', 'full', 'team', 'own', 'own', 'none', 'none', 'ask', 'raise', 'full', 'read', 'none') },
   { id: 'realestate', label: 'Real Estate', jobs: ['Real Estate'], d: r('all', ['projects', 'compliance'], 'view', 'full', 'view', 'none', 'full', 'none', 'own', 'own', 'none', 'none', 'none', 'raise', 'none', 'read', 'none') },
-  // Investors (Brenner, 5 Dec 2026): see everything, change nothing, and no
-  // Drive - so no folders and no Executive notes (read from a Drive folder).
-  // Every page at its look-only level; the receipts they can read through
-  // the Investor job in firestore.rules and expenses.js, not this column.
-  { id: 'investor', label: 'Investor', jobs: ['Investor'], d: r('all', [], 'view', 'full', 'view', 'view', 'full', 'team', 'all', 'own', 'view', 'ask', 'view', 'raise', 'read', 'read', 'none') },
+  // Investors (Brenner, 5 Dec 2026): see everything, change nothing. Every
+  // folder (Brenner, later the same day - opening them still needs Drive
+  // access in Google Drive itself); no Executive notes. Every page at its
+  // look-only level; the receipts they can read through the Investor job in
+  // firestore.rules and expenses.js, not this column.
+  { id: 'investor', label: 'Investor', jobs: ['Investor'], d: r('all', ALL, 'view', 'full', 'view', 'view', 'full', 'team', 'all', 'own', 'view', 'ask', 'view', 'raise', 'read', 'read', 'none') },
 ];
 
 // Brought up to date 14 Oct 2026: the Daily checklists column (GMs,
@@ -83,7 +84,7 @@ const NOTES = {
   sous: 'Works the daily checklists at their location; gets catering for their location',
   catering: 'Claims, works and edits catering and private events at their location; adds event costs',
   it: 'Everything except the pre-opening checklist; handles Systems Help. Their restaurants come from their login',
-  investor: 'Sees everything, read-only - every receipt included - except the Drive folders and Executive notes. Approves and edits nothing',
+  investor: 'Sees everything, read-only - every folder and every receipt included - except Executive notes. Approves and edits nothing',
 };
 // Operational POC (14 Oct 2026): Mark wants every location's contacts filled
 // in, and that is the job of the GMs, assistant managers, Shannon, Ronnie and

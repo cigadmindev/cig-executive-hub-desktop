@@ -408,6 +408,7 @@ export function ExpensesProvider({ children }) {
       reports,
       seesAll,
       seesStores,
+      readsAll,
       loading,
       submitReceipt,
       editReceipt,
@@ -429,7 +430,7 @@ export function ExpensesProvider({ children }) {
       periods,
       hasUncollectedReport,
     }),
-    [receipts, reports, periods, accounts, entities, myDefaultEntity, defaults, seesAll, seesStores, loading, user?.uid]
+    [receipts, reports, periods, accounts, entities, myDefaultEntity, defaults, seesAll, seesStores, readsAll, loading, user?.uid]
   );
 
   return <ExpensesContext.Provider value={value}>{children}</ExpensesContext.Provider>;
