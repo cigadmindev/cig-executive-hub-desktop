@@ -7,14 +7,26 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const admin = require('firebase-admin');
 
-async function requireLive(request) {
+//
+// Investor logins (Dec 2026) only look. Every callable refuses them unless it
+// says it only fetches something to look at ({ readOnly: true }) - so a
+// function added next year is closed to them without anyone remembering to.
+// The ones that read Google Drive through the Hub's own account stay closed
+// too: investors are not on the shared drive, and the server must not hand
+// them what Google would not.
+async function requireLive(request, { readOnly = false } = {}) {
   if (!request.auth) throw new HttpsError('unauthenticated', 'You must be signed in.');
   const snap = await admin.firestore().collection('users').doc(request.auth.uid).get();
   const me = snap.exists ? { uid: snap.id, ...snap.data() } : null;
   if (!me || me.active === false || me.isGhost === true) {
     throw new HttpsError('permission-denied', 'This login is not active.');
   }
+  if (me.role === 'investor' && !readOnly) {
+    throw new HttpsError('permission-denied', 'This is a view-only login, so nothing can be changed.');
+  }
   return me;
 }
 
-module.exports = { requireLive };
+const isInvestor = (u) => u?.role === 'investor';
+
+module.exports = { requireLive, isInvestor };

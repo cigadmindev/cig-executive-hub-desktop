@@ -1,9 +1,9 @@
-import { setReadOnly } from '../readOnly/state';
+import { setReadOnly, setInvestorLock } from '../readOnly/state';
 import { accessLevel, canSeeFolder, seesEveryRestaurant } from '../data/accessMatrix';
 import { isExecOnlyBrand } from '../data/mockData';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, deleteUser, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth';
-import { doc, getDoc, getDocs, collection, updateDoc, deleteDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocs, collection, updateDoc, deleteDoc, onSnapshot, ownUpdateDoc } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { setSentryUser } from '../sentry';
 import { auth, db } from '../firebaseConfig';
@@ -24,11 +24,29 @@ function noteActive(uid) {
   const write = () => {
     if (Date.now() - lastNoted < 30 * 60 * 1000) return;
     lastNoted = Date.now();
-    updateDoc(doc(db, 'users', uid), { lastActiveAt: lastNoted }).catch(() => {});
+    // ownUpdateDoc: their own visit, which an investor records too. Never
+    // while viewing as someone (it refuses).
+    try {
+      ownUpdateDoc(doc(db, 'users', uid), { lastActiveAt: lastNoted }).catch(() => {});
+    } catch {
+      // Viewing as someone - not this person's visit to record.
+    }
   };
   write();
   clearInterval(activeTimer);
   activeTimer = setInterval(write, 60 * 60 * 1000);
+}
+
+// Signed out after this long with no mouse, keyboard or touch (Dec 2026), so
+// a Hub left open on a shared or lost computer does not stay open. Admins and
+// investors, who can see the most, get the shorter time.
+const IDLE_SHORT = 30 * 60 * 1000;
+const IDLE_LONG = 8 * 60 * 60 * 1000;
+const IDLE_KEY = 'hub.lastActivity';
+// A fresh sign-in is activity: without this, yesterday's idle time would sign
+// someone straight back out.
+export function noteFreshSignIn() {
+  try { localStorage.setItem(IDLE_KEY, String(Date.now())); } catch { /* private window */ }
 }
 
 async function fetchProfile(uid, email) {
@@ -116,6 +134,8 @@ export function AuthProvider({ children }) {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         const profile = await fetchProfile(firebaseUser.uid, firebaseUser.email ?? '');
+        // An investor login looks and never changes anything (Dec 2026).
+        setInvestorLock(profile?.role === 'investor');
         if (profile && !profile.active) {
           await signOut(auth);
           setUser(null);
@@ -128,6 +148,7 @@ export function AuthProvider({ children }) {
         }
         await refreshUsers();
       } else {
+        setInvestorLock(false);
         setUser(null);
         setSentryUser(null);
       }
@@ -136,8 +157,81 @@ export function AuthProvider({ children }) {
     return unsubscribe;
   }, []);
 
+  // Their own profile, watched (Dec 2026). Deactivated, deleted, or turned
+  // into an investor while the Hub is open: the page follows straight away,
+  // instead of carrying on with what it loaded at sign-in.
+  const myUid = user?.uid ?? null;
+  useEffect(() => {
+    if (!myUid) return undefined;
+    return onSnapshot(
+      doc(db, 'users', myUid),
+      (snap) => {
+        const data = snap.exists() ? snap.data() : null;
+        if (!data || data.active === false) {
+          signOut(auth);
+          return;
+        }
+        setInvestorLock(data.role === 'investor');
+        setUser((prev) => (prev && prev.uid === myUid && (prev.role !== data.role || prev.job !== (data.job ?? null))
+          ? { ...prev, role: data.role, job: data.job ?? null, permissions: data.permissions ?? prev.permissions }
+          : prev));
+      },
+      () => {}
+    );
+  }, [myUid]);
+
+  // Idle sign-out (Dec 2026). Activity in any tab counts - the time is shared
+  // through localStorage - so a second tab left open does not sign out the
+  // one being used.
+  const myRole = user?.role ?? null;
+  useEffect(() => {
+    if (!myUid) return undefined;
+    const limit = myRole === 'admin' || myRole === 'investor' ? IDLE_SHORT : IDLE_LONG;
+    const now = () => Date.now();
+    let last = now();
+    const stamp = () => {
+      last = now();
+      try { localStorage.setItem(IDLE_KEY, String(last)); } catch { /* private window */ }
+    };
+    const seen = () => {
+      let shared = 0;
+      try { shared = Number(localStorage.getItem(IDLE_KEY)) || 0; } catch { /* private window */ }
+      return Math.max(last, shared);
+    };
+    let throttle = 0;
+    const onActivity = () => {
+      if (now() - throttle < 15000) return;
+      throttle = now();
+      stamp();
+    };
+    const check = () => {
+      if (now() - seen() > limit) signOut(auth);
+    };
+    // Coming back to a Hub left signed in: too long since anyone used it in
+    // this browser, and it starts signed out.
+    let before = 0;
+    try { before = Number(localStorage.getItem(IDLE_KEY)) || 0; } catch { /* private window */ }
+    if (before && now() - before > limit) {
+      try { localStorage.removeItem(IDLE_KEY); } catch { /* private window */ }
+      signOut(auth);
+      return undefined;
+    }
+    stamp();
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'mousemove'];
+    events.forEach((e) => window.addEventListener(e, onActivity, { passive: true }));
+    const onVisible = () => { if (document.visibilityState === 'visible') check(); };
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = setInterval(check, 60 * 1000);
+    return () => {
+      events.forEach((e) => window.removeEventListener(e, onActivity));
+      document.removeEventListener('visibilitychange', onVisible);
+      clearInterval(timer);
+    };
+  }, [myUid, myRole]);
+
   const login = async (email, password) => {
     try {
+      noteFreshSignIn();
       const cred = await signInWithEmailAndPassword(auth, email, password);
       const profile = await fetchProfile(cred.user.uid, cred.user.email ?? '');
       if (!profile) return 'no-profile';
@@ -320,7 +414,7 @@ export function AuthProvider({ children }) {
   const hasBrandAccess = (u, brandId) =>
     !!u &&
     ((u.permissions?.brandIds ?? []).includes(brandId) ||
-      (isExecOnlyBrand(brandId) ? u.role === 'admin' || u.role === 'executive' : widest(u)));
+      (isExecOnlyBrand(brandId) ? ['admin', 'executive', 'investor'].includes(u.role) : widest(u)));
   const hasCategoryAccess = (u, categoryId) => !!u && (u.role === 'admin' || canSeeFolder(u, categoryId));
 
   // Per-location access, layered on the brand check. locationsByBrand maps a
@@ -348,7 +442,9 @@ export function AuthProvider({ children }) {
         // Everyone who can still sign in, minus test logins. This is what
         // the assignee pickers, message recipients, team lists and
         // "who needs to know" pickers all read, so filtering here covers them.
-        activeUsers: users.filter((u) => u.active && !u.isGhost),
+        // Investors are left out too (Dec 2026): nobody assigns them work,
+        // tags them, or counts them in a team.
+        activeUsers: users.filter((u) => u.active && !u.isGhost && u.role !== 'investor'),
         loading,
         login,
         logout,

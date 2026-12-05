@@ -45,7 +45,7 @@ async function callerProfile(uid) {
  * there is no document nobody can retrieve after someone leaves.
  */
 exports.getWorkOrderFileUrl = onCall(async (request) => {
-  await requireLive(request);
+  await requireLive(request, { readOnly: true });
   if (!request.auth) throw new HttpsError('unauthenticated', 'You must be signed in.');
   const uid = request.auth.uid;
 
@@ -59,7 +59,8 @@ exports.getWorkOrderFileUrl = onCall(async (request) => {
   const profile = await callerProfile(uid);
   const isSigner = (order.assignedUids ?? []).includes(uid);
   const isSender = order.uploadedByUid === uid;
-  const isAdmin = profile.role === 'admin';
+  // Investors (Dec 2026) read everything in the Hub but My space.
+  const isAdmin = profile.role === 'admin' || profile.role === 'investor';
 
   if (!isSigner && !isSender && !isAdmin) {
     throw new HttpsError('permission-denied', 'This document is not shared with you.');
@@ -86,7 +87,7 @@ exports.getWorkOrderFileUrl = onCall(async (request) => {
  * contract between named people.
  */
 exports.getPermitDocUrl = onCall(async (request) => {
-  await requireLive(request);
+  await requireLive(request, { readOnly: true });
   if (!request.auth) throw new HttpsError('unauthenticated', 'You must be signed in.');
   const uid = request.auth.uid;
 
@@ -101,7 +102,7 @@ exports.getPermitDocUrl = onCall(async (request) => {
   const locationId = storagePath.split('/')[1];
   if (!locationId) throw new HttpsError('invalid-argument', 'That path is malformed.');
 
-  if (profile.role !== 'admin' && profile.role !== 'executive') {
+  if (!['admin', 'executive', 'investor'].includes(profile.role)) {
     // A manager needs the brand this location belongs to. Static locations
     // carry their brand in the id; custom ones are looked up.
     let brandId = ['taste', 'blutos', 'heritage', 'pronto', 'stellas', 'cajun'].find((b) =>

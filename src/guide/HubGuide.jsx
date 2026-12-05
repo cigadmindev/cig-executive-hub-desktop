@@ -121,6 +121,7 @@ function GuideInner() {
   const navigate = useNavigate();
   const isNarrow = useIsNarrow();
   const ctx = useGuideContext(pathname);
+  const { user: who } = useAuth();
   const ctxRef = useRef(ctx);
   ctxRef.current = ctx;
   // In the preview only: lets the question-bank test reach the same data.
@@ -217,7 +218,11 @@ function GuideInner() {
     }
     // Documents: the server searches the shared Drive and keeps only files
     // this person may open.
-    if (a.search) {
+    // Not for investors (Dec 2026): the search reads the shared Drive with the
+    // Hub's own account, and investors are not on the drive.
+    if (a.search && who?.role === 'investor') {
+      a = { text: "Document search looks inside the company's Google Drive, which isn't part of a view-only login. Everything else in the Hub is yours to look through.", memory: a.memory };
+    } else if (a.search) {
       try {
         const fns = getFunctions(undefined, 'us-central1');
         const viewAs = ctxRef.current.viewAsUid;

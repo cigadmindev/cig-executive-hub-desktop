@@ -73,7 +73,9 @@ const completeAccountSetup = onCall(async (request) => {
   const password = String(request.data?.password ?? '');
 
   if (!token) throw new HttpsError('invalid-argument', 'No setup link.');
-  if (password.length < 8) throw new HttpsError('invalid-argument', 'Use at least eight characters.');
+  // Twelve or more (Dec 2026); a long phrase beats a short clever one.
+  if (password.length < 12) throw new HttpsError('invalid-argument', 'Use at least twelve characters.');
+  if (password.length > 128) throw new HttpsError('invalid-argument', 'That password is too long.');
 
   const db = admin.firestore();
   const ref = db.collection(TOKENS).doc(token);
@@ -97,7 +99,8 @@ const completeAccountSetup = onCall(async (request) => {
   } catch (err) {
     // Give the link back rather than stranding them on a spent token.
     await ref.update({ usedAt: null });
-    throw new HttpsError('internal', 'Could not set that password: ' + err.message);
+    console.error('completeAccountSetup', err);
+    throw new HttpsError('internal', 'Could not set that password. Try a different one.');
   }
 
   return { email: claimed.email };

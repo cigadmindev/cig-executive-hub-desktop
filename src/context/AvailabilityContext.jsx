@@ -23,7 +23,7 @@ export function AvailabilityProvider({ children }) {
       return;
     }
 
-    const readsUnavailable = user.role === 'admin' || user.role === 'executive';
+    const readsUnavailable = ['admin', 'executive', 'investor'].includes(user.role);
     const unsubUnavailable = readsUnavailable
       ? onSnapshot(
           collection(db, 'unavailableDates'),
@@ -51,7 +51,7 @@ export function AvailabilityProvider({ children }) {
     // anyone the rule would not let read every document. Reviewers read the
     // collection; everyone else must ask only for their own.
     // Who sees what: "Team" and up read everyone's time off; others their own.
-    const canReviewTimeOff = user.role === 'admin' || user.role === 'executive' || atLeast(user, 'availability', 'team');
+    const canReviewTimeOff = ['admin', 'executive', 'investor'].includes(user.role) || atLeast(user, 'availability', 'team');
     const timeOffQuery = canReviewTimeOff
       ? collection(db, 'timeOffRequests')
       : query(collection(db, 'timeOffRequests'), where('uid', '==', user.uid));
@@ -98,7 +98,7 @@ export function AvailabilityProvider({ children }) {
     // reads their own record only - by document, since the id is the person
     // and there is no uid field to query on.
     // Executives too: they see each other as a team (10 Oct 2026).
-    const seesEveryone = user.role === 'admin' || user.role === 'executive' || atLeast(user, 'availability', 'team');
+    const seesEveryone = ['admin', 'executive', 'investor'].includes(user.role) || atLeast(user, 'availability', 'team');
     const availabilitySource = seesEveryone
       ? collection(db, 'weeklyAvailability')
       : doc(db, 'weeklyAvailability', user.uid);

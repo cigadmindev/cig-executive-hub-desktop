@@ -37,7 +37,7 @@ export function ExpensesProvider({ children }) {
   const [reports, setReports] = useState([]);
   const { user } = useAuth();
 
-  const seesAll = user?.role === 'admin' || user?.job === 'Financials';
+  const seesAll = user?.role === 'admin' || user?.role === 'investor' || user?.job === 'Financials';
   // The COO also sees the restaurants' and Catering & Events' receipts -
   // never another executive's (10 Oct 2026).
   const seesStores = !seesAll && user?.job === 'COO';

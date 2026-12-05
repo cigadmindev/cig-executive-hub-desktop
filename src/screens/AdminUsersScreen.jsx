@@ -57,11 +57,14 @@ const blankDraft = () => ({
 const TABS = [['people', 'People'], ['matrix', 'Who sees what'], ['viewAs', 'See the Hub as someone'], ['email', 'Email preview'], ['repair', 'Pages being improved']];
 const FILTERS = [
   ['all', 'Everyone', () => true],
-  ['exec', 'Executives', (u) => u.active && u.role !== 'manager'],
+  ['exec', 'Executives', (u) => u.active && ['admin', 'executive'].includes(u.role)],
+  ['investors', 'Investors', (u) => u.active && u.role === 'investor'],
   ['managers', 'Managers', (u) => u.active && u.role === 'manager'],
   ['off', 'Switched off', (u) => !u.active],
   ['test', 'Test', (u) => u.isGhost],
 ];
+// Investor logins (Dec 2026) see the whole Hub and change nothing.
+const roleLabel = (role) => (role === 'admin' ? 'Admin' : role === 'executive' ? 'Executive' : role === 'investor' ? 'Investor' : 'Manager');
 const TAG_TONES = {
   grey: { background: 'rgba(var(--ink-rgb), 0.08)', color: 'var(--text-secondary)' },
   amber: { background: 'rgba(201,162,39,0.16)', color: '#E8D48A' },
@@ -201,7 +204,7 @@ export default function AdminUsersScreen() {
         notify('Missing details', 'Enter a name and an email address.');
         return;
       }
-      if (draft.role !== 'admin' && !draft.job) {
+      if (draft.role !== 'admin' && draft.role !== 'investor' && !draft.job) {
         notify('Choose a job', 'The job decides what they can see. Pick one before creating the login.');
         return;
       }
@@ -213,7 +216,7 @@ export default function AdminUsersScreen() {
           password: throwawayPassword(),
           role: draft.role,
           permissions: permissionsFromDraft(),
-          job: draft.job,
+          job: draft.role === 'investor' ? null : draft.job,
         });
         setPanelMode(null);
         notify(
@@ -345,8 +348,7 @@ export default function AdminUsersScreen() {
   };
 
   const summaryLine = (u) => {
-    const role = u.role === 'admin' ? 'Admin' : u.role === 'executive' ? 'Executive' : 'Manager';
-    const parts = [role];
+    const parts = [u.role === 'investor' ? 'Investor · view only' : roleLabel(u.role)];
     if (u.job) parts.push(cleanJob(u.job));
     if (u.alsoJob?.job) parts.push('also ' + cleanJob(u.alsoJob.job) + ', ' + (allLocations.find((l) => l.id === u.alsoJob.locationId)?.label ?? 'a location'));
     if (u.role === 'manager') parts.push(whereText(u.permissions));
@@ -363,8 +365,10 @@ export default function AdminUsersScreen() {
   const groups = (() => {
     const out = [];
     const live = shown.filter((u) => u.active);
-    const top = live.filter((u) => u.role !== 'manager').sort(byName);
+    const top = live.filter((u) => u.role === 'admin' || u.role === 'executive').sort(byName);
     if (top.length) out.push({ label: 'Admins & executives', people: top });
+    const investors = live.filter((u) => u.role === 'investor').sort(byName);
+    if (investors.length) out.push({ label: 'Investors · view only', people: investors });
     const placed = new Set();
     for (const b of brands) {
       for (const l of locationsFor(b.id)) {
@@ -440,7 +444,7 @@ export default function AdminUsersScreen() {
                         <span style={styles.personText}>
                           <span style={styles.rowName}>{item.name}</span>
                           <span style={styles.personJob}>
-                            {[item.role === 'admin' ? 'Admin' : null, cleanJob(item.job) || (item.role === 'executive' ? 'Executive' : 'Manager')].filter(Boolean).join(' · ')}
+                            {item.role === 'investor' ? 'Investor · view only' : [item.role === 'admin' ? 'Admin' : null, cleanJob(item.job) || roleLabel(item.role)].filter(Boolean).join(' · ')}
                             {tagsFor(item).map(([label, tone]) => <span key={label} style={{ ...styles.tag, ...TAG_TONES[tone] }}>{label}</span>)}
                           </span>
                         </span>
@@ -492,7 +496,7 @@ export default function AdminUsersScreen() {
                     </div>
                   </div>
                   <div style={styles.tagRow}>
-                    <span style={{ ...styles.tag, ...TAG_TONES.grey, marginLeft: 0 }}>{selected.role === 'admin' ? 'Admin' : selected.role === 'executive' ? 'Executive' : 'Manager'}</span>
+                    <span style={{ ...styles.tag, ...TAG_TONES.grey, marginLeft: 0 }}>{roleLabel(selected.role)}</span>
                     {selected.job ? <span style={{ ...styles.tag, ...TAG_TONES.grey }}>{cleanJob(selected.job)}</span> : null}
                     {tagsFor(selected).map(([label, tone]) => <span key={label} style={{ ...styles.tag, ...TAG_TONES[tone] }}>{label}</span>)}
                   </div>
@@ -723,18 +727,30 @@ function AccessPanel({ mode, draft, setDraft, locationsFor, allLocations, preset
             <option value="manager">Manager</option>
             <option value="executive">Executive</option>
             <option value="admin">Admin</option>
+            <option value="investor">Investor (view only)</option>
           </select>
-          <select style={styles.input} value={draft.job ?? ''} onChange={(e) => set({ job: e.target.value || null })}>
-            <option value="">Choose a job (required)</option>
-            {JOB_OPTIONS.map((j) => (
-              <option key={j} value={j}>
-                {j}
-              </option>
-            ))}
-          </select>
+          {draft.role === 'investor' ? (
+            <div style={{ ...styles.input, display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }}>No job needed</div>
+          ) : (
+            <select style={styles.input} value={draft.job ?? ''} onChange={(e) => set({ job: e.target.value || null })}>
+              <option value="">Choose a job (required)</option>
+              {JOB_OPTIONS.map((j) => (
+                <option key={j} value={j}>
+                  {j}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
+        {draft.role === 'investor' ? (
+          <p style={styles.note}>
+            Sees every restaurant, location and page in the Hub, to read only - nothing they click changes anything.
+            Never sees anyone's My space, other people's messages, or why someone is off. Gets no emails from the Hub
+            beyond this setup link, and must set up two-step sign-in. Don't add them to the Google shared drive.
+          </p>
+        ) : null}
 
-        {mode !== 'create' ? (
+        {mode !== 'create' && draft.role !== 'investor' ? (
           <>
             <p style={styles.sectionLabel}>Also works as</p>
             <div style={styles.twoCol}>

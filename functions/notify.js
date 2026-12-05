@@ -29,7 +29,7 @@ async function push(tokens, title, body, data = {}) {
   try {
     const res = await fetch(EXPO_PUSH_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: expoHeaders(),
       body: JSON.stringify(valid.map((to) => ({ to, title, body, sound: 'default', data }))),
     });
     const result = await res.json();
@@ -39,8 +39,20 @@ async function push(tokens, title, body, data = {}) {
   }
 }
 
-// Leavers and ghost accounts hear nothing, from anywhere (S11).
-const reachable = (u) => !!u && u.active !== false && u.isGhost !== true;
+// Leavers and ghost accounts hear nothing, from anywhere (S11). Nor do
+// investors (Dec 2026): they look at the Hub when they choose to, and are
+// never anyone's to-do list.
+const reachable = (u) => !!u && u.active !== false && u.isGhost !== true && u.role !== 'investor';
+
+// Expo's push service, with the project's access token when there is one.
+// With "enhanced push security" on in Expo, a phone's push token is useless
+// without this - so a token seen in the database cannot be used to send
+// someone a fake notification (Dec 2026).
+function expoHeaders() {
+  const h = { 'Content-Type': 'application/json' };
+  if (process.env.EXPO_ACCESS_TOKEN) h.Authorization = 'Bearer ' + process.env.EXPO_ACCESS_TOKEN;
+  return h;
+}
 
 async function everyone() {
   const snap = await admin.firestore().collection('users').get();
@@ -256,4 +268,4 @@ async function resolveRef(ref, byName = null) {
   return snap.size;
 }
 
-module.exports = { notifyPeople, resolveRef, push, everyone, emailsNow, sendEmail, reachable, ACTION, AMBIENT, FROM, WEB_URL, TOPIC_LABEL };
+module.exports = { notifyPeople, resolveRef, push, everyone, emailsNow, sendEmail, reachable, expoHeaders, ACTION, AMBIENT, FROM, WEB_URL, TOPIC_LABEL };

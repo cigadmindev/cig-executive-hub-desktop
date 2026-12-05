@@ -72,7 +72,8 @@ const notGhost = (u) => u.isGhost !== true;
 async function activeUsers() {
   const snap = await admin.firestore().collection('users').get();
   // Leavers and ghost accounts are nobody's audience (S11).
-  return snap.docs.map((d) => ({ uid: d.id, ...d.data() })).filter((u) => u.active !== false && u.isGhost !== true);
+  // Investors are nobody's audience either (Dec 2026).
+  return snap.docs.map((d) => ({ uid: d.id, ...d.data() })).filter((u) => u.active !== false && u.isGhost !== true && u.role !== 'investor');
 }
 
 async function brandForLocation(locationId) {
@@ -92,7 +93,7 @@ async function brandForTarget(targetId) {
 // Admins and executives see every location; a manager sees what they were given.
 function seesLocation(u, brandId, locationId = null) {
   if (!brandId) return true;
-  if (u.role === 'admin') return true;
+  if (u.role === 'admin' || u.role === 'investor') return true;
   // An executive sees every restaurant only when their job's row says Where:
   // All or All brands - the same answer the screens give (15 Oct 2026). An
   // executive login on a job row that is limited to its own place (a GM row,

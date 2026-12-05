@@ -93,6 +93,17 @@ ROWS.forEach((row) => {
   if (NOTES[row.id]) row.d.note = NOTES[row.id];
 });
 
+// Investor logins (Dec 2026): see everything, change nothing. Levels that
+// would let them act (Edit, Approve, Claim, Work, Post) are left out on
+// purpose - pages then show them the list without the buttons.
+export const INVESTOR_LEVELS = {
+  where: 'all', openingChecklist: 'view', dailyChecklists: 'none', openingDates: 'full', renewals: 'view',
+  operationalPoc: 'view', calendar: 'full', availability: 'team', expenses: 'all', signatures: 'full',
+  catering: 'view', eventRequests: 'ask', deviceRequests: 'view', systemsHelp: 'raise', hr: 'read',
+  announcements: 'read', executiveNotes: 'none',
+};
+export const isInvestor = (user) => user?.role === 'investor';
+
 export function rowForJob(job) {
   return ROWS.find((row) => row.jobs.includes(job)) ?? null;
 }
@@ -120,6 +131,10 @@ export function accessLevel(user, column, matrix = LIVE) {
   const col = COLUMNS.find((c) => c.key === column);
   if (!user || !col) return 'none';
   if (user.role === 'admin') return col.folders ? ALL : col.options[0][0];
+  // Investors: the widest level that only looks. Fixed here rather than a
+  // row in the table, so nobody can widen it by editing a cell; the database
+  // rules and the server refuse them every change whatever this says.
+  if (user.role === 'investor') return col.folders ? ALL : (INVESTOR_LEVELS[column] ?? 'none');
   const row = rowForJob(user.job);
   if (!row) return col.folders ? [] : 'none';
   const v = (matrix?.[row.id] ?? row.d)[column];
@@ -146,7 +161,7 @@ export function accessLevel(user, column, matrix = LIVE) {
 // (IT & Training) says All. The server's emails already worked this way.
 export function seesEveryRestaurant(user) {
   if (!user) return false;
-  if (user.role === 'admin') return true;
+  if (user.role === 'admin' || user.role === 'investor') return true;
   if (user.role === 'manager') return false;
   return ['all', 'brands'].includes(accessLevel(user, 'where'));
 }

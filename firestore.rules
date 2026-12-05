@@ -10,7 +10,23 @@ service cloud.firestore {
     // they are deactivated, but a token already issued keeps working for up
     // to an hour - so every rule checks the profile too (8 Oct 2026, S1).
     function isLive() {
+      return isLiveAny()
+        // Investors (Dec 2026) look and never change: every rule in this file
+        // goes through isLive(), so refusing them every write here refuses
+        // them everywhere. Reads ('get', 'list') carry on as normal.
+        && (me().get('role', '') != 'investor' || request.method in ['get', 'list']);
+    }
+    // Signed in and active, whatever the request. Only for the few things an
+    // investor's own visit writes: marking their notifications read, when
+    // they were last here, and what they have seen.
+    function isLiveAny() {
       return request.auth != null && me().get('active', true) != false;
+    }
+    // An investor login: reads only (isLive refuses their writes). Sees the
+    // business - everything but people's private things (My space, other
+    // people's chats, why someone is off, offboarding).
+    function isInvestor() {
+      return isLive() && me().get('role', '') == 'investor';
     }
     function isAdmin() {
       return isLive() &&
@@ -22,10 +38,9 @@ service cloud.firestore {
       return isLive() ? me().permissions.brandIds : [];
     }
 
+    // Investors count here for reading only - isLive() refuses their writes.
     function isAdminOrExecutive() {
-      return isLive() &&
-        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'executive');
+      return isLive() && me().role in ['admin', 'executive', 'investor'];
     }
     function isSignedIn() {
       return isLive();
@@ -114,7 +129,7 @@ service cloud.firestore {
     // access request.
     function seesFinancials() {
       let f = colLevel('folders', { 'owner': 'all', 'coo': 'all', 'financials': ['financials'], 'culinary': 'all', 'beverage': 'all', 'gm': 'all', 'it': 'all', '*': [] });
-      return isLive() && (me().role == 'admin' || f == 'all' || (f is list && 'financials' in f)
+      return isLive() && (me().role in ['admin', 'investor'] || f == 'all' || (f is list && 'financials' in f)
         || 'financials' in me().get('permissions', {}).get('extraFolders', []));
     }
     // Device requests: View sees every request, Approve decides.
@@ -194,7 +209,7 @@ service cloud.firestore {
     }
 
     match /integrationRequests/{id} {
-      allow read: if handlesIntegrations() ||
+      allow read: if handlesIntegrations() || isInvestor() ||
         (isSignedIn() && resource.data.createdByUid == request.auth.uid);
       allow create: if isSignedIn() && request.resource.data.createdByUid == request.auth.uid;
       allow update: if handlesIntegrations();
@@ -211,7 +226,7 @@ service cloud.firestore {
     // read is the only change anyone makes from the app.
     match /notifications/{id} {
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
-      allow update: if isSignedIn() && resource.data.uid == request.auth.uid
+      allow update: if isLiveAny() && resource.data.uid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt']);
       // Only a record of your own action, about yourself, marked as such.
       // Anything sent to you is written by the functions, which these rules
@@ -283,7 +298,7 @@ service cloud.firestore {
         // sees it, so one of them can claim it and say where it goes.
         || (resource.data.brandId == null && isLive() && cateringLevel() == 'claim')
         // One login, read only (27 Oct 2026, Ben): every location's.
-        || seesAllCatering();
+        || seesAllCatering() || isInvestor();
       // Written by the function that reads the mailbox, and by anyone adding
       // one that came in by phone.
       allow create: if handlesEventsFor(request.resource.data.brandId)
@@ -312,7 +327,7 @@ service cloud.firestore {
         function parent() {
           return get(/databases/$(database)/documents/cateringEnquiries/$(id)).data;
         }
-        allow read: if (handlesEventsFor(parent().brandId) && eventsAtLocation(parent().brandId, parent().locationId)) || seesAllCatering();
+        allow read: if (handlesEventsFor(parent().brandId) && eventsAtLocation(parent().brandId, parent().locationId)) || seesAllCatering() || isInvestor();
         allow create: if handlesEventsFor(parent().brandId) && eventsAtLocation(parent().brandId, parent().locationId)
           && request.resource.data.addedByUid == request.auth.uid
           && request.resource.data.filedReceiptId == null
@@ -384,7 +399,7 @@ service cloud.firestore {
     match /deviceRequests/{id} {
       // The COO, admins and IT & Training see every request; everyone else
       // sees only their own.
-      allow read: if isAdmin() || (isLive() && deviceLevel() in ['view', 'approve'])
+      allow read: if isAdmin() || isInvestor() || (isLive() && deviceLevel() in ['view', 'approve'])
         || (isSignedIn() && resource.data.requestedByUid == request.auth.uid);
       // Raised as yourself, and always starting at the beginning.
       allow create: if (isAdminOrExecutive() || (isSignedIn() && request.resource.data.brandId in myBrands()))
@@ -428,9 +443,13 @@ service cloud.firestore {
       // Only the server moves it to "filing" and "filed".
       allow create, update: if (isAdmin()
         // The Daily checklists column (14 Oct 2026); the app narrows to their location.
-        || (worksDailyLists() && request.resource.data.brandId in myBrands()))
+        || (worksDailyLists() && request.resource.data.brandId in myBrands()
+            && (resource == null || resource.data.brandId in myBrands())))
         && (resource == null || resource.data.status == 'open')
-        && request.resource.data.status == 'open';
+        && request.resource.data.status == 'open'
+        // Which list it is never changes once started (Dec 2026).
+        && (resource == null || !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['brandId', 'locationId', 'dateKey', 'listId']));
       allow delete: if isAdmin();
     }
 
@@ -486,7 +505,7 @@ service cloud.firestore {
     }
 
     match /expenseDefaults/{uid} {
-      allow read: if isAdmin() || isFinance() || (isSignedIn() && request.auth.uid == uid);
+      allow read: if isAdmin() || isFinance() || isInvestor() || (isSignedIn() && request.auth.uid == uid);
       allow create, update: if (isAdmin() || isFinance())
         && request.resource.data.keys().hasOnly(['entityCode', 'setByName', 'setAt'])
         && request.resource.data.entityCode is string;
@@ -497,7 +516,7 @@ service cloud.firestore {
     // locations (Corporate unless one is picked). Kept readable for history;
     // nothing writes to it any more.
     match /budgetTargets/{id} {
-      allow read: if isAdmin() || isFinance();
+      allow read: if isAdmin() || isFinance() || isInvestor();
       allow write: if false;
     }
 
@@ -509,7 +528,7 @@ service cloud.firestore {
     }
 
     match /expenseReports/{dateKey} {
-      allow read: if isAdmin() || isFinance();
+      allow read: if isAdmin() || isFinance() || isInvestor();
       allow write: if false;
     }
 
@@ -518,7 +537,7 @@ service cloud.firestore {
     // (submitterLevel 'store', stamped by the server) - never an executive's;
     // Finance and admins, everything.
     match /expenseReceipts/{receiptId} {
-      allow read: if isAdmin() || isFinance() ||
+      allow read: if isAdmin() || isFinance() || isInvestor() ||
         (isSignedIn() && resource.data.submittedByUid == request.auth.uid) ||
         (isCoo() && resource.data.submitterLevel == 'store');
       // Every change goes through the server (9 Oct 2026): filing
@@ -537,8 +556,9 @@ service cloud.firestore {
       // say "deactivated" rather than "no account".
       allow read: if isSignedIn() || (request.auth != null && request.auth.uid == userId);
       allow create: if isAdmin();
+      // isLiveAny: an investor still records their own visit and settings.
       allow update: if isAdmin()
-        || (isSignedIn() && request.auth.uid == userId && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pushToken', 'notifyEmail', 'lastActiveAt']));
+        || (isLiveAny() && request.auth.uid == userId && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pushToken', 'notifyEmail', 'lastActiveAt']));
       // Executives used to be able to change a manager's permissions, because
       // they approved access requests. Admins alone decide those now, so the
       // door is closed.
@@ -550,7 +570,10 @@ service cloud.firestore {
       allow read: if isSignedIn() && (resource.data.categoryId != 'financials' || seesFinancials());
       // The post is the author's. Likes and comments go through the server
       // (reactToPost), so nobody can change someone else's (S5).
-      allow update: if isAdmin() || isOwner(resource);
+      // The author edits their words, never who wrote it or where it sits -
+      // moving a post into Financials skipped the create check (Dec 2026).
+      allow update: if isAdmin() || (isOwner(resource)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['authorUid', 'categoryId', 'brandId', 'locationId', 'targetId']));
       allow create: if canPost() && request.resource.data.authorUid == request.auth.uid
         && (request.resource.data.categoryId != 'financials' || seesFinancials());
       allow delete: if isAdmin() || isOwner(resource);
@@ -564,7 +587,9 @@ service cloud.firestore {
         || (isSignedIn() && (resource.data.targetId == 'all' || resource.data.targetId in myBrands()
             || resource.data.get('brandId', null) in myBrands()));
       // The post is the author's; likes and comments go through the server.
-      allow update: if isAdmin() || isOwner(resource);
+      // Who wrote it and who it is for stay as they were (Dec 2026).
+      allow update: if isAdmin() || (isOwner(resource)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['authorUid', 'targetId', 'brandId']));
       // Only the rows that post, and always as yourself (S5).
       allow create: if canPost() && request.resource.data.authorUid == request.auth.uid;
       allow delete: if isAdmin() || isOwner(resource);
@@ -639,7 +664,9 @@ service cloud.firestore {
         // pre-opening item: the rows at Tick or Edit (it was anyone signed
         // in, at any restaurant - S7, 8 Oct 2026) - and an assigned-work-only
         // login on an item assigned to them (16 Oct 2026, Ben).
-        (canTickChecklists() || (isLive() && assignedHere(resource.data))) &&
+        // At a restaurant they have (Dec 2026) - it was any restaurant's.
+        ((canTickChecklists() && (isAdminOrExecutive() || resource.data.brandId in myBrands()))
+          || (isLive() && assignedHere(resource.data))) &&
         resource.data.get('openingItem', false) == true &&
         // attentionFlag .. dateSetByHand (19 Oct 2026): the daily roll-forward
         // and a date moved by hand, now that waiting is not the same as late.
@@ -737,9 +764,14 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['text', 'edited', 'reactions', 'attachment']))
         || (
+          // Everyone else: reactions, and marking the attachment viewed -
+          // not swapping or removing someone else's file (Dec 2026).
           request.auth.uid in resource.data.memberUids
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['reactions', 'attachment'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['attachment'])
+              || (resource.data.attachment != null && request.resource.data.attachment != null
+                  && request.resource.data.attachment.diff(resource.data.attachment).affectedKeys().hasOnly(['viewedBy'])))
         )
       ) && noFileLink();
       // Your own message, or every message when whoever started the chat
@@ -767,7 +799,7 @@ service cloud.firestore {
       let p = me();
       // The rows marked Team or Approve for Availability in Who sees what
       // (S6/S8), and every executive - they see each other (10 Oct 2026).
-      return isLive() && (p.role == 'admin' || p.role == 'executive' || availabilityLevel() in ['team', 'approve']);
+      return isLive() && (p.role in ['admin', 'executive', 'investor'] || availabilityLevel() in ['team', 'approve']);
     }
 
     match /timeOffRequests/{requestId} {
@@ -828,7 +860,9 @@ service cloud.firestore {
       // Your own hours, and whoever builds the schedule. Everyone could read
       // everyone's before.
       allow read: if seesTeam() || (isSignedIn() && request.auth.uid == uid);
-      allow write: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isSignedIn() && (request.auth.uid == uid || isAdmin())
+        // A week of hours and a name - not a place to store anything else.
+        && (request.method == 'delete' || request.resource.data.size() <= 40);
     }
 
     match /customLocations/{locationId} {
@@ -839,7 +873,7 @@ service cloud.firestore {
 
     match /eventRequests/{requestId} {
       // Private (S6, 8 Oct): whoever asked, and the COO and admins who decide.
-      allow read: if isAdmin() || (isLive() && eventsLevel() == 'approve')
+      allow read: if isAdmin() || isInvestor() || (isLive() && eventsLevel() == 'approve')
         || (isSignedIn() && resource.data.requestedByUid == request.auth.uid);
       allow create: if isSignedIn()
         && request.resource.data.requestedByUid == request.auth.uid
@@ -863,9 +897,17 @@ service cloud.firestore {
       // Adding a permit that is not in the template is restructuring, and
       // that is the three. The difference is the custom flag: seeding writes
       // false, the add form writes true.
-      allow create: if isSignedIn() && (
-        request.resource.data.custom != true || canEditChecklists()
-      );
+      // Seeded records start clean and at a restaurant they have (Dec 2026):
+      // a pre-made one marked hidden, or with made-up dates, silenced that
+      // location's expiry warnings, since seeding skips records that exist.
+      allow create: if isSignedIn()
+        && (isAdminOrExecutive() || request.resource.data.brandId in myBrands())
+        && (canEditChecklists() || (
+          request.resource.data.get('custom', false) != true
+          && request.resource.data.get('hidden', false) != true
+          && request.resource.data.get('approvedDate', null) == null
+          && request.resource.data.get('expirationDate', null) == null
+          && request.resource.data.get('signedOffAt', null) == null));
       // Two branches. The three can change anything. Everyone else can do the
       // work - set dates, attach the permit, sign it off - but not add
       // 'hidden' or 'custom', which are what take a permit off the list.
@@ -882,7 +924,7 @@ service cloud.firestore {
 
     match /viewTracking/{docId} {
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
-      allow create, update: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow create, update: if isLiveAny() && request.resource.data.uid == request.auth.uid;
       allow delete: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
     }
 
@@ -892,8 +934,10 @@ service cloud.firestore {
     // failed for everybody else - so nobody but that one account could see
     // their own reports.
     match /supportRequests/{id} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.submitterUid == request.auth.uid);
-      allow create: if isSignedIn();
+      allow read: if isAdmin() || isInvestor() || (isSignedIn() && resource.data.submitterUid == request.auth.uid);
+      // As yourself, and new (Dec 2026) - it could be filed in anyone's name.
+      allow create: if isSignedIn() && request.resource.data.submitterUid == request.auth.uid
+        && request.resource.data.get('status', 'new') == 'new';
       allow update: if isAdmin();
       allow delete: if isAdmin();
     }
@@ -927,7 +971,10 @@ service cloud.firestore {
       // are set and cleared by admins only.
       allow create: if (isAdminOrExecutive() || (isSignedIn() && request.resource.data.brandId in myBrands()))
         && (isAdmin() || !request.resource.data.keys().hasAny(['checkedForArea', 'operating']));
-      allow update: if (isAdminOrExecutive() || (isSignedIn() && request.resource.data.brandId in myBrands()))
+      // Both the restaurant it was and the one it ends up at must be theirs
+      // (Dec 2026) - otherwise another restaurant's record could be taken over.
+      allow update: if (isAdminOrExecutive() || (isSignedIn() && resource.data.brandId in myBrands()
+          && request.resource.data.brandId in myBrands()))
         && (isAdmin() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['checkedForArea', 'operating']));
       allow delete: if isAdmin();
     }
@@ -947,7 +994,8 @@ service cloud.firestore {
       // Who a contact is assigned to is set only by the server
       // (assignPocContacts, 15 Oct 2026), so nobody can hand work to
       // someone else from the browser.
-      allow update: if (editsPoc() && (isAdminOrExecutive() || resource.data.brandId in myBrands())
+      allow update: if (editsPoc() && (isAdminOrExecutive() || (resource.data.brandId in myBrands()
+          && request.resource.data.brandId in myBrands()))
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['assignedToUid', 'assignedToName', 'assignedToUids', 'assignedToNames', 'assignedByName', 'assignedAt']))
         // Assigned work only (16 Oct 2026, Ben): fills in a contact given to
         // him, and nothing else about it.
@@ -966,15 +1014,17 @@ service cloud.firestore {
       allow create, update: if isAdmin();
     }
 
+    // Every other setting. Not insurance: a wildcard that also matched it
+    // let everyone read what the rule above keeps to executives (Dec 2026).
     match /appSettings/{doc} {
-      allow read: if isSignedIn();
+      allow read: if isSignedIn() && doc != 'insurance';
       allow write: if isAdmin();
     }
 
     match /workOrders/{id} {
       // Signers, the sender, and admins. Everything else about a signed
       // document is between the people on it.
-      allow read: if isAdmin()
+      allow read: if isAdmin() || isInvestor()
         || (isSignedIn() && (request.auth.uid in resource.data.assignedUids
             || resource.data.uploadedByUid == request.auth.uid));
       // A new document starts unsigned, with its file (if any) in its own
@@ -987,13 +1037,25 @@ service cloud.firestore {
         && request.resource.data.get('signedPath', null) == null
         && request.resource.data.get('signedFileUrl', null) == null
         && request.resource.data.get('originalFileUrl', null) == null
+        // A typed-in link is only ever an https web link (Dec 2026).
+        && (request.resource.data.get('documentUrl', '') == ''
+            || request.resource.data.documentUrl.matches('https://[^ ]+'))
         && (request.resource.data.get('originalPath', null) == null
             || request.resource.data.originalPath.matches('workOrders/' + id + '/original-[^/]+'));
-      // Signing, completing, and collecting your copy.
+      // Collecting your copy. Signing and completing go through the server
+      // (signWorkOrder, Dec 2026): when the browser wrote the signatures
+      // list, anyone on a document could sign it for everyone else.
       allow update: if isSignedIn()
         && (request.auth.uid in resource.data.assignedUids || resource.data.uploadedByUid == request.auth.uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['signatures', 'status', 'completedAt', 'filesDeleted', 'downloadedAt', 'downloadedBy', 'downloadedByUids']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['filesDeleted', 'downloadedAt', 'downloadedBy', 'downloadedByUids']);
       allow delete: if isAdmin();
+    }
+
+    // Anything not named above is closed - server-only collections such as
+    // account setup tokens and password-reset throttles. Firestore does this
+    // anyway; written out so nobody wonders.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

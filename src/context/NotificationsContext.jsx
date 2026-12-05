@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { collection, onSnapshot, doc, updateDoc, addDoc, query, where, orderBy, limit, writeBatch } from 'firebase/firestore';
+import { collection, onSnapshot, doc, ownUpdateDoc, addDoc, query, where, orderBy, limit, ownWriteBatch } from 'firebase/firestore';
 import { db, auth } from '../firebaseConfig';
 import { useAuth } from './AuthContext';
 
@@ -62,7 +62,8 @@ export function NotificationsProvider({ children }) {
   const markRead = async (id) => {
     const item = items.find((i) => i.id === id);
     if (!item || item.readAt) return;
-    await updateDoc(doc(db, COLLECTION, id), { readAt: Date.now() });
+    // own: marking your own notification read, which an investor may do.
+    await ownUpdateDoc(doc(db, COLLECTION, id), { readAt: Date.now() });
   };
 
   const markAllRead = async () => {
@@ -70,7 +71,7 @@ export function NotificationsProvider({ children }) {
     if (unread.length === 0) return;
     // In batches, since Firestore caps a batch at 500 writes.
     for (let i = 0; i < unread.length; i += 400) {
-      const batch = writeBatch(db);
+      const batch = ownWriteBatch(db);
       const now = Date.now();
       unread.slice(i, i + 400).forEach((n) => batch.update(doc(db, COLLECTION, n.id), { readAt: now }));
       await batch.commit();

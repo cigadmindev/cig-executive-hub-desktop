@@ -85,7 +85,19 @@ const JOB_FEATURES = {
   'Marketing': ['marketing', 'dates'], 'Communications': ['marketing', 'dates'], 'Videographer': ['marketing', 'dates', 'signatures'],
   'HR': ['team', 'expenses', 'signatures'], 'Real Estate': ['dates', 'renewals', 'expenses'],
 };
+// Investor logins (Dec 2026): a view of the business, nothing to do.
+const INVESTOR_FEATURES = [
+  ['Every restaurant', 'Each brand and location, open and opening'],
+  ['Openings', 'Every pre-opening checklist and how ready each place is'],
+  ['Opening dates', 'When each new restaurant opens'],
+  ['Permits & renewals', 'What is current and what is coming due'],
+  ['Calendar', 'Events, catering and what is on this week'],
+  ['Expenses', 'Receipts and the reports for each period'],
+  ['Catering & outreach', 'Enquiries, private events and community visits'],
+  ['Announcements', 'Company and restaurant news as it is posted'],
+];
 function featuresFor(job) {
+  if (job === 'Investor') return INVESTOR_FEATURES;
   const keys = JOB_FEATURES[job] ?? [];
   // Their job's things first, then everyone's, up to ten - an even number
   // so the two columns line up.
@@ -112,7 +124,10 @@ function welcomeHtml({ name, link, job = null, where = null }) {
   const tip = (title, detail) => `<tr><td style="padding-bottom:14px;font-family:${F};">
       <div class="hub-txt" style="font-size:15px;font-weight:bold;color:${C.text};padding-bottom:2px;">${title}</div>
       <div class="hub-soft" style="font-size:13px;line-height:19px;color:${C.soft};">${detail}</div></td></tr>`;
-  const who = job
+  const investor = job === 'Investor';
+  const who = investor
+    ? `You&rsquo;ve been given a <span class="hub-txt" style="color:${C.text};font-weight:bold;">view-only</span> login, so you can see the whole Hub without changing anything. `
+    : job
     ? `You&rsquo;ve been set up as <span class="hub-txt" style="color:${C.text};font-weight:bold;">${esc(job)}</span>${where ? ' at <span class="hub-txt" style="color:' + C.text + ';font-weight:bold;">' + esc(where) + '</span>' : ''}. `
     : '';
   return T.shell({
@@ -141,7 +156,14 @@ function welcomeHtml({ name, link, job = null, where = null }) {
     </table>
   `)}
 
-  ${card(`
+  ${card(investor ? `
+    ${eyebrow('Signing in')}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+      ${tip('Two-step sign-in', 'The first time you sign in you will be asked to add the Hub to an authenticator app (Google Authenticator, 1Password, Authy). After that, each sign-in asks for its six-digit code.')}
+      ${tip('Start on Home', 'It shows every opening, what is due across the company, and the week ahead.')}
+      ${tip('Look around freely', 'Nothing you open or click can change anything.')}
+    </table>
+  ` : `
     ${eyebrow('Your first week')}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
       ${tip('Set your usual hours', 'In Availability. Do it once &mdash; it carries forward every week.')}

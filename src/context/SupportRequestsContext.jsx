@@ -48,7 +48,7 @@ export function SupportRequestsProvider({ children }) {
     // rejected outright for anyone the rule would not allow to read every
     // document - it is not narrowed down silently.
     const q =
-      user.role === 'admin'
+      user.role === 'admin' || user.role === 'investor'
         ? collection(db, COLLECTION)
         : query(collection(db, COLLECTION), where('submitterUid', '==', user.uid));
 
