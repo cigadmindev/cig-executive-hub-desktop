@@ -465,7 +465,9 @@ exports.getReceiptUrls = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'You must be signed in.');
   const uid = request.auth.uid;
   const profile = await callerProfile(uid);
-  const seesAll = canSeeEverything(profile);
+  // Investors see every receipt's photo too (5 Dec 2026) - read-only, so
+  // only here, not in canSeeEverything, which also gates Finance's changes.
+  const seesAll = canSeeEverything(profile) || profile.job === 'Investor';
   const seesStores = seesStoreReceipts(profile);
 
   const ids = Array.isArray(request.data?.ids) ? request.data.ids.slice(0, 100) : [];
