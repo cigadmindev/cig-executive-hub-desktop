@@ -7,7 +7,7 @@
 // rules deny reads outright and the check happens here, where it can.
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const admin = require('firebase-admin');
-const { requireLive } = require('./caller');
+const { requireLive, isInvestor } = require('./caller');
 
 // Long enough to click through and download, short enough that a leaked URL
 // is not a lasting problem.
@@ -60,7 +60,7 @@ exports.getWorkOrderFileUrl = onCall(async (request) => {
   const isSigner = (order.assignedUids ?? []).includes(uid);
   const isSender = order.uploadedByUid === uid;
   // Investors (Dec 2026) read everything in the Hub but My space.
-  const isAdmin = profile.role === 'admin' || profile.role === 'investor';
+  const isAdmin = profile.role === 'admin' || isInvestor(profile);
 
   if (!isSigner && !isSender && !isAdmin) {
     throw new HttpsError('permission-denied', 'This document is not shared with you.');
@@ -102,7 +102,7 @@ exports.getPermitDocUrl = onCall(async (request) => {
   const locationId = storagePath.split('/')[1];
   if (!locationId) throw new HttpsError('invalid-argument', 'That path is malformed.');
 
-  if (!['admin', 'executive', 'investor'].includes(profile.role)) {
+  if (!['admin', 'executive', 'investor'].includes(profile.role) && !isInvestor(profile)) {
     // A manager needs the brand this location belongs to. Static locations
     // carry their brand in the id; custom ones are looked up.
     let brandId = ['taste', 'blutos', 'heritage', 'pronto', 'stellas', 'cajun'].find((b) =>

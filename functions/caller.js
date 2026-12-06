@@ -14,6 +14,10 @@ const admin = require('firebase-admin');
 // The ones that read Google Drive through the Hub's own account stay closed
 // too: investors are not on the shared drive, and the server must not hand
 // them what Google would not.
+// An investor: the Investor role, or the Investor job (5 Dec 2026 - both
+// ways of making one have been used).
+const isInvestor = (u) => u?.role === 'investor' || u?.job === 'Investor';
+
 async function requireLive(request, { readOnly = false } = {}) {
   if (!request.auth) throw new HttpsError('unauthenticated', 'You must be signed in.');
   const snap = await admin.firestore().collection('users').doc(request.auth.uid).get();
@@ -21,12 +25,10 @@ async function requireLive(request, { readOnly = false } = {}) {
   if (!me || me.active === false || me.isGhost === true) {
     throw new HttpsError('permission-denied', 'This login is not active.');
   }
-  if (me.role === 'investor' && !readOnly) {
+  if (isInvestor(me) && !readOnly) {
     throw new HttpsError('permission-denied', 'This is a view-only login, so nothing can be changed.');
   }
   return me;
 }
-
-const isInvestor = (u) => u?.role === 'investor';
 
 module.exports = { requireLive, isInvestor };

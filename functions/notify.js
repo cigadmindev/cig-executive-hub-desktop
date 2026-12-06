@@ -9,6 +9,7 @@
 // into one 8am summary for everything else. Each person's own preference
 // decides which they get.
 const admin = require('firebase-admin');
+const { isInvestor } = require('./caller');
 const { Resend } = require('resend');
 const { layout } = require('./emailTemplate');
 
@@ -42,7 +43,7 @@ async function push(tokens, title, body, data = {}) {
 // Leavers and ghost accounts hear nothing, from anywhere (S11). Nor do
 // investors (Dec 2026): they look at the Hub when they choose to, and are
 // never anyone's to-do list.
-const reachable = (u) => !!u && u.active !== false && u.isGhost !== true && u.role !== 'investor';
+const reachable = (u) => !!u && u.active !== false && u.isGhost !== true && !isInvestor(u);
 
 // Expo's push service, with the project's access token when there is one.
 // With "enhanced push security" on in Expo, a phone's push token is useless

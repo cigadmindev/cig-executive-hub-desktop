@@ -10,7 +10,7 @@ const admin = require('firebase-admin');
 
 const COLLECTION = 'expenseReceipts';
 const { loadPeriods, assignPeriod, isOpenOn } = require('./fiscal');
-const { requireLive } = require('./caller');
+const { requireLive, isInvestor } = require('./caller');
 const { EXEC_CATEGORIES, levelOf } = require('./expenseAccounts');
 
 const ACCOUNTS = 'expenseAccounts';
@@ -465,8 +465,9 @@ exports.getReceiptUrls = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'You must be signed in.');
   const uid = request.auth.uid;
   const profile = await callerProfile(uid);
-  // Investors see every receipt, to read (Dec 2026).
-  const seesAll = canSeeEverything(profile) || profile.role === 'investor';
+  // Investors see every receipt's photo too (5 Dec 2026) - read-only, so
+  // only here, not in canSeeEverything, which also gates Finance's changes.
+  const seesAll = canSeeEverything(profile) || isInvestor(profile);
   const seesStores = seesStoreReceipts(profile);
 
   const ids = Array.isArray(request.data?.ids) ? request.data.ids.slice(0, 100) : [];

@@ -62,6 +62,12 @@ export const ROWS = [
   { id: 'video', label: 'Videographer', jobs: ['Videographer'], d: r('brands', ['marketing'], 'none', 'full', 'none', 'none', 'full', 'none', 'none', 'own', 'none', 'none', 'none', 'raise', 'none', 'read', 'none') },
   { id: 'hr', label: 'HR', jobs: ['HR'], d: r('all', ['staffing'], 'none', 'full', 'none', 'none', 'full', 'team', 'own', 'own', 'none', 'none', 'ask', 'raise', 'full', 'read', 'none') },
   { id: 'realestate', label: 'Real Estate', jobs: ['Real Estate'], d: r('all', ['projects', 'compliance'], 'view', 'full', 'view', 'none', 'full', 'none', 'own', 'own', 'none', 'none', 'none', 'raise', 'none', 'read', 'none') },
+  // Investors (Brenner, 5 Dec 2026): see everything, change nothing. Every
+  // folder (Brenner, later the same day - opening them still needs Drive
+  // access in Google Drive itself); no Executive notes. Every page at its
+  // look-only level; the receipts they can read through the Investor job in
+  // firestore.rules and expenses.js, not this column.
+  { id: 'investor', label: 'Investor', jobs: ['Investor'], d: r('all', ALL, 'view', 'full', 'view', 'view', 'full', 'team', 'all', 'own', 'view', 'ask', 'view', 'raise', 'read', 'read', 'none') },
 ];
 
 // Brought up to date 14 Oct 2026: the Daily checklists column (GMs,
@@ -78,6 +84,7 @@ const NOTES = {
   sous: 'Works the daily checklists at their location; gets catering for their location',
   catering: 'Claims, works and edits catering and private events at their location; adds event costs',
   it: 'Everything except the pre-opening checklist; handles Systems Help. Their restaurants come from their login',
+  investor: 'Sees everything, read-only - every folder and every receipt included - except Executive notes. Approves and edits nothing',
 };
 // Operational POC (14 Oct 2026): Mark wants every location's contacts filled
 // in, and that is the job of the GMs, assistant managers, Shannon, Ronnie and
@@ -102,7 +109,7 @@ export const INVESTOR_LEVELS = {
   catering: 'view', eventRequests: 'ask', deviceRequests: 'view', systemsHelp: 'raise', hr: 'read',
   announcements: 'read', executiveNotes: 'none',
 };
-export const isInvestor = (user) => user?.role === 'investor';
+export const isInvestor = (user) => user?.role === 'investor' || user?.job === 'Investor';
 
 export function rowForJob(job) {
   return ROWS.find((row) => row.jobs.includes(job)) ?? null;
@@ -134,7 +141,7 @@ export function accessLevel(user, column, matrix = LIVE) {
   // Investors: the widest level that only looks. Fixed here rather than a
   // row in the table, so nobody can widen it by editing a cell; the database
   // rules and the server refuse them every change whatever this says.
-  if (user.role === 'investor') return col.folders ? ALL : (INVESTOR_LEVELS[column] ?? 'none');
+  if (isInvestor(user)) return col.folders ? ALL : (INVESTOR_LEVELS[column] ?? 'none');
   const row = rowForJob(user.job);
   if (!row) return col.folders ? [] : 'none';
   const v = (matrix?.[row.id] ?? row.d)[column];
@@ -161,7 +168,7 @@ export function accessLevel(user, column, matrix = LIVE) {
 // (IT & Training) says All. The server's emails already worked this way.
 export function seesEveryRestaurant(user) {
   if (!user) return false;
-  if (user.role === 'admin' || user.role === 'investor') return true;
+  if (user.role === 'admin' || isInvestor(user)) return true;
   if (user.role === 'manager') return false;
   return ['all', 'brands'].includes(accessLevel(user, 'where'));
 }

@@ -49,6 +49,11 @@ export function noteFreshSignIn() {
   try { localStorage.setItem(IDLE_KEY, String(Date.now())); } catch { /* private window */ }
 }
 
+// Investor logins come two ways (5 Dec 2026): the Investor role, or the
+// Investor job. Either one reads as role 'investor' everywhere in the app,
+// so every view-only check covers both.
+const roleOf = (data) => (data?.job === 'Investor' ? 'investor' : data?.role);
+
 async function fetchProfile(uid, email) {
   const snap = await getDoc(doc(db, 'users', uid));
   if (!snap.exists()) return null;
@@ -56,7 +61,7 @@ async function fetchProfile(uid, email) {
   return {
     uid,
     email,
-    role: data.role,
+    role: roleOf(data),
     name: data.name,
     permissions: data.permissions ?? { brandIds: [], categoryIds: [] },
     active: data.active ?? true,
@@ -118,7 +123,7 @@ export function AuthProvider({ children }) {
         return {
           uid: d.id,
           email: data.email,
-          role: data.role,
+          role: roleOf(data),
           name: data.name,
           permissions: data.permissions ?? { brandIds: [], categoryIds: [] },
           active: data.active ?? true,
@@ -182,9 +187,9 @@ export function AuthProvider({ children }) {
           signOut(auth);
           return;
         }
-        setInvestorLock(data.role === 'investor');
-        setUser((prev) => (prev && prev.uid === myUid && (prev.role !== data.role || prev.job !== (data.job ?? null))
-          ? { ...prev, role: data.role, job: data.job ?? null, permissions: data.permissions ?? prev.permissions }
+        setInvestorLock(roleOf(data) === 'investor');
+        setUser((prev) => (prev && prev.uid === myUid && (prev.role !== roleOf(data) || prev.job !== (data.job ?? null))
+          ? { ...prev, role: roleOf(data), job: data.job ?? null, permissions: data.permissions ?? prev.permissions }
           : prev));
       },
       () => {}

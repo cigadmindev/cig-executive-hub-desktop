@@ -40,7 +40,10 @@ exports.createUser = onCall(async (request) => {
     throw new HttpsError('permission-denied', 'Only admins can create users.');
   }
 
-  const { name, password, role, permissions, job } = request.data || {};
+  const { name, password, permissions, job } = request.data || {};
+  // Choosing the Investor job makes an investor login (5 Dec 2026), the same
+  // as choosing the Investor role.
+  const role = job === 'Investor' ? 'investor' : request.data?.role;
   // Stored lower-case (Dec 2026), so the sign-in page's password reset - which
   // looks the address up lower-cased - finds everyone.
   const email = String(request.data?.email ?? '').trim().toLowerCase();
@@ -256,7 +259,7 @@ exports.sendInviteEmail = onCall({ secrets: ['RESEND_API_KEY'] }, async (request
     const R = require('./routing');
     const found = await admin.firestore().collection('users').where('email', '==', email.trim()).limit(1).get();
     const p = found.empty ? null : found.docs[0].data();
-    job = p?.role === 'investor' ? 'Investor' : p?.job ?? null;
+    job = p?.role === 'investor' || p?.job === 'Investor' ? 'Investor' : p?.job ?? null;
     const brands = p?.permissions?.brandIds ?? [];
     const own = ['General Manager', 'Assistant Manager', 'Kitchen Manager', 'Executive Chef', 'Sous Chef', 'Catering & Events'].includes(job);
     if (own && brands.length === 1) {
