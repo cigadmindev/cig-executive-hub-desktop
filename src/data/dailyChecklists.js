@@ -457,6 +457,29 @@ DAILY_CHECKLISTS.push(
   task('ridgeland-bar-closing', 'Clean the Risers').day = 1;
 }
 
+// Starkville's Server / Food Runner Closing: a Weekly Tasks box at the foot
+// (Brenner, 6 Dec 2026). Pick one or more each night - at least one before
+// the list can be signed off. Added after Ridgeland's copy is made, so it is
+// Starkville's only (the tables and the PDR are Starkville's room). From
+// tonight: lists already started on earlier nights are left as they were.
+{
+  const WEEKLY = { pick: 'weekly', from: '2026-12-06' };
+  const W = (title) => T(title, '', WEEKLY);
+  DAILY_CHECKLISTS.find((l) => l.id === 'server-closing').tasks.push(
+    { ...G('Weekly Tasks'), ...WEEKLY },
+    W('Move the water bottle cooler and completely clean and dry the surface underneath'),
+    W('Remove all items from the shelving under the tea / cotton candy counter (every item, every shelf)'),
+    W('Remove the cover of the soda machine and clean under the ice bin (wipe all surfaces and make sure the drain hose is aligned with the PVC pipe)'),
+    W('Run all trays through dish and make sure they are clean; leave them out to dry'),
+    W('Run all water bottles through dish; leave them in racks upside down to dry'),
+    W('Burn all the ice in the soda machine ice well; sanitize, dry, then refill with ice'),
+    W('Move the chairs and tables from 19-23 and mop / scrub; dry mop, then move the tables and chairs back'),
+    W('Move the chairs and tables from 10-15 and mop / scrub; dry mop, then move the tables and chairs back'),
+    W('Move the chairs and tables from 16, 18 and 1-6 and mop / scrub; dry mop, then move the tables and chairs back'),
+    W('Move the chairs out of the PDR and mop / scrub; dry mop, then move the tables and chairs back'),
+  );
+}
+
 // Ridgeland's AI devices (Brenner, 14 Oct 2026): the manager on duty hands
 // them out and checks they are on at opening, and collects them, turns them
 // off and plugs each one into its spot at closing.
@@ -571,5 +594,22 @@ export function tasksFor(list, dateKey) {
   const [y, m, d] = dateKey.split('-').map(Number);
   const weekday = new Date(y, m - 1, d).getDay();
   // day: one weekday (0 = Sunday); days: several (16 Oct 2026).
-  return list.tasks.filter((t) => (t.day === undefined || t.day === weekday) && (t.days === undefined || t.days.includes(weekday)));
+  // from: first date a task is on the list (6 Dec 2026), so a new task
+  // doesn't land on an older list that is still waiting to be signed off.
+  return list.tasks.filter((t) => (t.day === undefined || t.day === weekday) && (t.days === undefined || t.days.includes(weekday)) && (t.from === undefined || dateKey >= t.from));
+}
+
+// How far along a list is, and whether it can be signed off. Every task must
+// be ticked or noted, except "pick" tasks (the Weekly Tasks box, 6 Dec 2026):
+// any of those may be left, but at least one must be ticked. The weekly box
+// counts as one step towards the total. Same rule in functions/dailyChecklists.js.
+export function progressOf(tasks = []) {
+  const real = tasks.filter((t) => !t.group);
+  const required = real.filter((t) => !t.pick);
+  const picks = real.filter((t) => t.pick);
+  const picked = picks.some((t) => t.done);
+  const done = required.filter((t) => t.done).length + (picks.length && picked ? 1 : 0);
+  const total = required.length + (picks.length ? 1 : 0);
+  const settled = required.every((t) => t.done || t.note) && (!picks.length || picked);
+  return { done, total, settled, needsPick: picks.length > 0 && !picked };
 }
