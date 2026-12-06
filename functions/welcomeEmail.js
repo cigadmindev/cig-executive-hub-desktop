@@ -143,7 +143,7 @@ function welcomeHtml({ name, link, job = null, where = null }) {
   ${card(`
     ${eyebrow('Getting started')}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-      ${step(1, true, 'Set your password', 'Use the button above. The link works until you use it.')}
+      ${step(1, true, 'Set your password', 'Use the button above. The link works once, for 14 days.')}
       ${webStep}
     </table>
   `)}
@@ -171,7 +171,7 @@ function welcomeHtml({ name, link, job = null, where = null }) {
       ${tip('Choose your emails', 'Profile &rarr; Notifications: everything, urgent only, or a morning summary.')}
     </table>
   `)}`,
-    footerHtml: `Something not working? Open <span class="hub-txt" style="color:${C.text};font-weight:bold;">Systems Help</span> in the Directory, or email ${linkTo('mailto:info@cigconcepts.com', 'info@cigconcepts.com')}.<br>This link works until you use it. If you ever need a new password, use &ldquo;Forgot password&rdquo; on the sign-in page.`,
+    footerHtml: `Something not working? Open <span class="hub-txt" style="color:${C.text};font-weight:bold;">Systems Help</span> in the Directory, or email ${linkTo('mailto:info@cigconcepts.com', 'info@cigconcepts.com')}.<br>This link works once, for 14 days. If you ever need a new password, use &ldquo;Forgot password&rdquo; on the sign-in page.`,
   });
 }
 

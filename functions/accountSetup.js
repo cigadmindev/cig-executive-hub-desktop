@@ -95,7 +95,9 @@ const completeAccountSetup = onCall(async (request) => {
   }
 
   try {
-    await admin.auth().updateUser(claimed.uid, { password });
+    // Opening the emailed link proves the address is theirs - and two-step
+    // sign-in needs a verified address (Dec 2026).
+    await admin.auth().updateUser(claimed.uid, { password, emailVerified: true });
   } catch (err) {
     // Give the link back rather than stranding them on a spent token.
     await ref.update({ usedAt: null });

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { UnderRepairControls } from '../components/UnderRepair';
 import AccessMatrixEditor from '../components/AccessMatrixEditor';
 import AccessSummary from '../components/AccessSummary';
@@ -267,12 +268,12 @@ export default function AdminUsersScreen() {
   const handleSendWelcome = (targetEmail, targetName) => {
     confirm({
       title: 'Send a welcome link?',
-      body: targetName + ' will get an email with a link to set their password. It does not expire.',
+      body: targetName + ' will get an email with a link to set their password. It lasts 14 days and works once.',
       confirmLabel: 'Send',
       onConfirm: async () => {
         try {
           await sendWelcomeLink(targetEmail, targetName);
-          notify('Sent', targetName + ' can set their password whenever they get to it.');
+          notify('Sent', targetName + ' has 14 days to set their password.');
         } catch (err) {
           notify('Could not send', plainError(err, 'Something went wrong.'));
         }
@@ -291,6 +292,24 @@ export default function AdminUsersScreen() {
           notify('Reset sent', `${targetName} will get an email to set a new password.`);
         } catch (err) {
           notify('Could not send', plainError(err, 'Something went wrong.'));
+        }
+      },
+    });
+  };
+
+  // Lost phone (Dec 2026): removes their authenticator app and signs them out
+  // everywhere. Admins and investors are asked to set a new one up next time.
+  const handleResetTwoStep = (uid, targetName) => {
+    confirm({
+      title: `Reset two-step sign-in for ${targetName}?`,
+      body: 'Their authenticator app stops working for the Hub and they are signed out everywhere. Next time they sign in with their password, they set up a new one. Only do this once you know it is really them asking.',
+      confirmLabel: 'Reset',
+      onConfirm: async () => {
+        try {
+          await httpsCallable(getFunctions(undefined, 'us-central1'), 'resetTwoStep')({ uid });
+          notify('Two-step reset', `${targetName} can sign in with their password and set up a new app.`);
+        } catch (err) {
+          notify('Could not reset', plainError(err, 'Something went wrong.'));
         }
       },
     });
@@ -567,6 +586,9 @@ export default function AdminUsersScreen() {
                                         </button>
                                         <button style={styles.actionButton} onClick={() => handleSendReset(item.email, item.name)}>
                                           Send password reset
+                                        </button>
+                                        <button style={styles.actionButton} onClick={() => handleResetTwoStep(item.uid, item.name)}>
+                                          Reset two-step sign-in
                                         </button>
                                         {item.active ? (
                                           <button style={styles.dangerButton} onClick={() => handleDeactivate(item.uid, item.name)}>

@@ -2,7 +2,7 @@ import { setReadOnly, setInvestorLock } from '../readOnly/state';
 import { accessLevel, canSeeFolder, seesEveryRestaurant } from '../data/accessMatrix';
 import { isExecOnlyBrand } from '../data/mockData';
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut, deleteUser, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut, deleteUser, reauthenticateWithCredential, EmailAuthProvider, getMultiFactorResolver, multiFactor, TotpMultiFactorGenerator } from 'firebase/auth';
 import { doc, getDoc, getDocs, collection, updateDoc, deleteDoc, onSnapshot, ownUpdateDoc } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { setSentryUser } from '../sentry';
@@ -99,6 +99,16 @@ export function AuthProvider({ children }) {
   };
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  // Two-step sign-in (Dec 2026). The pending sign-in waiting for its code,
+  // and whether this login has an authenticator app set up.
+  const [twoStepResolver, setTwoStepResolver] = useState(null);
+  const [twoStepOn, setTwoStepOn] = useState(false);
+  // Set up later, this session only - when the project cannot take it yet.
+  const [twoStepDeferred, setTwoStepDeferred] = useState(false);
+  const readTwoStep = () => {
+    const u = auth.currentUser;
+    setTwoStepOn(!!u && multiFactor(u).enrolledFactors.length > 0);
+  };
 
   const refreshUsers = async () => {
     const snap = await getDocs(collection(db, 'users'));
@@ -136,6 +146,7 @@ export function AuthProvider({ children }) {
         const profile = await fetchProfile(firebaseUser.uid, firebaseUser.email ?? '');
         // An investor login looks and never changes anything (Dec 2026).
         setInvestorLock(profile?.role === 'investor');
+        readTwoStep();
         if (profile && !profile.active) {
           await signOut(auth);
           setUser(null);
@@ -243,9 +254,44 @@ export function AuthProvider({ children }) {
     } catch (err) {
       // Deactivating someone disables their sign-in on the server too.
       if (err?.code === 'auth/user-disabled') return 'deactivated';
+      // Password right; now the code from their authenticator app.
+      if (err?.code === 'auth/multi-factor-auth-required') {
+        setTwoStepResolver(getMultiFactorResolver(auth, err));
+        return 'needs-code';
+      }
       return 'invalid-credentials';
     }
   };
+
+  // The second step of signing in: the six-digit code.
+  const finishTwoStepSignIn = async (code) => {
+    const resolver = twoStepResolver;
+    if (!resolver) return 'expired';
+    const hint = resolver.hints.find((h) => h.factorId === TotpMultiFactorGenerator.FACTOR_ID);
+    if (!hint) return 'no-app';
+    try {
+      const assertion = TotpMultiFactorGenerator.assertionForSignIn(hint.uid, String(code).replace(/\s/g, ''));
+      const cred = await resolver.resolveSignIn(assertion);
+      setTwoStepResolver(null);
+      const profile = await fetchProfile(cred.user.uid, cred.user.email ?? '');
+      if (!profile) return 'no-profile';
+      if (!profile.active) {
+        await signOut(auth);
+        return 'deactivated';
+      }
+      readTwoStep();
+      return 'success';
+    } catch (err) {
+      if (err?.code === 'auth/invalid-verification-code' || err?.code === 'auth/missing-code') return 'wrong-code';
+      if (err?.code === 'auth/totp-challenge-timeout' || err?.code === 'auth/code-expired') {
+        setTwoStepResolver(null);
+        return 'expired';
+      }
+      if (err?.code === 'auth/too-many-requests') return 'too-many';
+      return 'wrong-code';
+    }
+  };
+  const cancelTwoStepSignIn = () => setTwoStepResolver(null);
 
   const logout = () => signOut(auth);
 
@@ -448,6 +494,16 @@ export function AuthProvider({ children }) {
         loading,
         login,
         logout,
+        // Two-step sign-in (Dec 2026).
+        awaitingCode: !!twoStepResolver,
+        finishTwoStepSignIn,
+        cancelTwoStepSignIn,
+        twoStepOn,
+        refreshTwoStep: readTwoStep,
+        // Required for admins and investors; everyone else may switch it on.
+        twoStepRequired: !!user && (user.role === 'admin' || user.role === 'investor'),
+        twoStepDeferred,
+        deferTwoStep: () => setTwoStepDeferred(true),
         addUser,
         updatePermissions,
         updateUserJob,

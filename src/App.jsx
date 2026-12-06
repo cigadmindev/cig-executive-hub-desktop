@@ -93,6 +93,7 @@ const IntegrationRequestsScreen = lazyPage(() => import('./screens/IntegrationRe
 const OpeningSoonScreen = lazyPage(() => import('./screens/OpeningSoonScreen'));
 const WaresInventoryScreen = lazyPage(() => import('./screens/WaresInventoryScreen'));
 import { UnderRepairGate } from './components/UnderRepair';
+import TwoStepSetup from './components/TwoStepSetup';
 import { AccessPresetsProvider } from './context/AccessPresetsContext';
 import { OffboardingProvider } from './context/OffboardingContext';
 import { NotificationsProvider } from './context/NotificationsContext';
@@ -113,12 +114,13 @@ const WorkOrdersScreen = lazyPage(() => import('./screens/WorkOrdersScreen'));
 const ExpensesScreen = lazyPage(() => import('./screens/ExpensesScreen'));
 
 function Gate() {
-  const { user, loading } = useAuth();
+  const { user, loading, viewAs, twoStepRequired, twoStepOn, twoStepDeferred } = useAuth();
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', height: '100vh', alignItems: 'center', justifyContent: 'center' }}>
-        <span style={{ color: 'var(--text-secondary)' }}>Loading…</span>
+      <div style={{ display: 'flex', height: '100dvh', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 14 }}>
+        <div style={{ width: 48, height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--ink-text)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 14 }}>CIG</div>
+        <span style={{ color: 'var(--text-tertiary)', fontSize: 13, letterSpacing: 0.2 }}>Opening the Hub…</span>
       </div>
     );
   }
@@ -130,6 +132,12 @@ function Gate() {
         <Route path="*" element={<LoginScreen />} />
       </Routes>
     );
+  }
+
+  // Admins and investors must have two-step sign-in (Dec 2026). Straight
+  // after signing in, before anything loads, if they have not set it up.
+  if (twoStepRequired && !twoStepOn && !twoStepDeferred && !viewAs) {
+    return <TwoStepSetup required />;
   }
 
   return (

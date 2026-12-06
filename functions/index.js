@@ -407,3 +407,5 @@ Object.assign(exports, require('./openingLate'));
 Object.assign(exports, require('./outreach'));
 // Archive a leaver's Employee Files folder, after their offboarding docs are marked (22 Oct 2026).
 Object.assign(exports, require('./employeeFiles'));
+// Two-step sign-in: confirming the address, and an admin's reset (Dec 2026).
+Object.assign(exports, require('./twoStep'));
