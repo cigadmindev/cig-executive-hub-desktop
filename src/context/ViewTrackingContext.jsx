@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { collection, onSnapshot, query, where, setDoc, doc } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, ownSetDoc, doc } from 'firebase/firestore';
 import { db } from '../firebaseConfig';
 import { useAuth } from './AuthContext';
 import { useAnnouncements } from './AnnouncementsContext';
@@ -44,7 +44,8 @@ export function ViewTrackingProvider({ children }) {
 
   const markViewed = async (type, targetId) => {
     if (!user) return;
-    await setDoc(doc(db, COLLECTION, `${user.uid}_${type}_${targetId}`), {
+    // ownSetDoc: about this person's own visit, so an investor records it too.
+    await ownSetDoc(doc(db, COLLECTION, `${user.uid}_${type}_${targetId}`), {
       uid: user.uid,
       type,
       targetId,

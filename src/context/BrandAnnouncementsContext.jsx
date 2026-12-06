@@ -22,7 +22,7 @@ export function BrandAnnouncementsProvider({ children }) {
     // only prove one thing per query: company-wide and restaurant posts by
     // targetId, and location posts by the restaurant they belong to (brandId).
     // Which location within a restaurant is narrowed in the app.
-    const seesAll = user.role === 'admin' || user.role === 'executive';
+    const seesAll = ['admin', 'executive', 'investor'].includes(user.role);
     const mine = (user.permissions?.brandIds ?? []).slice(0, 29);
     const map = (snapshot) =>
       snapshot.docs.map((d) => {

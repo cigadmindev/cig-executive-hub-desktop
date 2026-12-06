@@ -101,6 +101,17 @@ ROWS.forEach((row) => {
   if (NOTES[row.id]) row.d.note = NOTES[row.id];
 });
 
+// Investor logins (Dec 2026): see everything, change nothing. Levels that
+// would let them act (Edit, Approve, Claim, Work, Post) are left out on
+// purpose - pages then show them the list without the buttons.
+const INVESTOR_LEVELS = {
+  where: 'all', openingChecklist: 'view', dailyChecklists: 'none', openingDates: 'full', renewals: 'view',
+  operationalPoc: 'view', calendar: 'full', availability: 'team', expenses: 'all', signatures: 'full',
+  catering: 'view', eventRequests: 'ask', deviceRequests: 'view', systemsHelp: 'raise', hr: 'read',
+  announcements: 'read', executiveNotes: 'none',
+};
+const isInvestor = (user) => user?.role === 'investor' || user?.job === 'Investor';
+
 function rowForJob(job) {
   return ROWS.find((row) => row.jobs.includes(job)) ?? null;
 }
@@ -128,6 +139,10 @@ function accessLevel(user, column, matrix = LIVE) {
   const col = COLUMNS.find((c) => c.key === column);
   if (!user || !col) return 'none';
   if (user.role === 'admin') return col.folders ? ALL : col.options[0][0];
+  // Investors: the widest level that only looks. Fixed here rather than a
+  // row in the table, so nobody can widen it by editing a cell; the database
+  // rules and the server refuse them every change whatever this says.
+  if (isInvestor(user)) return col.folders ? ALL : (INVESTOR_LEVELS[column] ?? 'none');
   const row = rowForJob(user.job);
   if (!row) return col.folders ? [] : 'none';
   const v = (matrix?.[row.id] ?? row.d)[column];
@@ -154,7 +169,7 @@ function accessLevel(user, column, matrix = LIVE) {
 // (IT & Training) says All. The server's emails already worked this way.
 function seesEveryRestaurant(user) {
   if (!user) return false;
-  if (user.role === 'admin') return true;
+  if (user.role === 'admin' || isInvestor(user)) return true;
   if (user.role === 'manager') return false;
   return ['all', 'brands'].includes(accessLevel(user, 'where'));
 }
@@ -198,10 +213,13 @@ function featureAllowed(user, key) {
   if (!user) return false;
   if (user.role === 'admin') return true;
   if (key === 'support') return true;
+  // Integrations is all "Coming soon" for now: not something to show an
+  // investor (Dec 2026).
+  if (key === 'integrations' && isInvestor(user)) return false;
   // One extra part of the Hub given to one person by an approved request.
   if ((user.permissions?.extraFeatures ?? []).includes(key)) return true;
   const col = FEATURE_COLUMN[key];
   return col ? accessLevel(user, col) !== 'none' : true;
 }
 
-module.exports = { ALL_FOLDERS, COLUMNS, ROWS, rowForJob, NOT_UNAVAILABLE_ROWS, usesUnavailableDates, setLiveMatrix, accessLevel, seesEveryRestaurant, atLeast, canSeeFolder, assignedWorkOnly, featureAllowed };
+module.exports = { ALL_FOLDERS, COLUMNS, ROWS, INVESTOR_LEVELS, isInvestor, rowForJob, NOT_UNAVAILABLE_ROWS, usesUnavailableDates, setLiveMatrix, accessLevel, seesEveryRestaurant, atLeast, canSeeFolder, assignedWorkOnly, featureAllowed };

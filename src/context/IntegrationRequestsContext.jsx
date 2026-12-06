@@ -48,7 +48,8 @@ export function IntegrationRequestsProvider({ children }) {
     }
 
     const base = collection(db, COLLECTION);
-    const q = handlesRequests
+    // Investors read every request too (Dec 2026).
+    const q = handlesRequests || user.role === 'investor'
       ? query(base, orderBy('createdAt', 'desc'))
       : query(base, where('createdByUid', '==', user.uid), orderBy('createdAt', 'desc'));
 

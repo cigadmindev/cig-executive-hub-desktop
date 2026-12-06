@@ -17,3 +17,7 @@ electron/drive-service-account.json
 *.keystore
 *.bak
 .firebase/
+
+# Firebase CLI logs (can hold auth details)
+firebase-debug*.log
+firestore-debug.log

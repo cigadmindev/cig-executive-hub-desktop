@@ -40,22 +40,29 @@ exports.createUser = onCall(async (request) => {
     throw new HttpsError('permission-denied', 'Only admins can create users.');
   }
 
-  const { name, email, password, role, permissions, job } = request.data || {};
+  const { name, password, permissions, job } = request.data || {};
+  // Choosing the Investor job makes an investor login (5 Dec 2026), the same
+  // as choosing the Investor role.
+  const role = job === 'Investor' ? 'investor' : request.data?.role;
+  // Stored lower-case (Dec 2026), so the sign-in page's password reset - which
+  // looks the address up lower-cased - finds everyone.
+  const email = String(request.data?.email ?? '').trim().toLowerCase();
 
   if (!email || !password || !name || !role) {
     throw new HttpsError('invalid-argument', 'Name, email, password, and role are required.');
   }
-  if (!['admin', 'executive', 'manager'].includes(role)) {
+  // investor (Dec 2026): sees the whole Hub, changes nothing.
+  if (!['admin', 'executive', 'manager', 'investor'].includes(role)) {
     throw new HttpsError('invalid-argument', `Unrecognized role: ${role}`);
   }
-  if (password.length < 6) {
-    throw new HttpsError('invalid-argument', 'Password must be at least 6 characters.');
+  if (String(password).length < 12) {
+    throw new HttpsError('invalid-argument', 'Password must be at least 12 characters.');
   }
 
   let userRecord;
   try {
     userRecord = await admin.auth().createUser({
-      email: email.trim(),
+      email,
       password,
       displayName: name.trim(),
     });
@@ -63,7 +70,8 @@ exports.createUser = onCall(async (request) => {
     if (err.code === 'auth/email-already-exists') {
       throw new HttpsError('already-exists', 'That email already has a login.');
     }
-    throw new HttpsError('internal', err.message);
+    console.error('createUser', err);
+    throw new HttpsError('internal', 'The login could not be created. Try again.');
   }
 
   // If this write fails we delete the auth user we just made. Otherwise we'd
@@ -80,11 +88,13 @@ exports.createUser = onCall(async (request) => {
   try {
     await admin.firestore().collection('users').doc(userRecord.uid).set({
       chatColor,
-      email: email.trim(),
+      email,
       name: name.trim(),
       role,
-      job: job || null,
-      permissions: permissions || { brandIds: [], categoryIds: [] },
+      // An investor has no job and no restaurants: they see them all, to read.
+      job: role === 'investor' ? null : job || null,
+      permissions: role === 'investor' ? { brandIds: [], categoryIds: [] } : permissions || { brandIds: [], categoryIds: [] },
+      ...(role === 'investor' ? { privateSpace: false } : {}),
       active: true,
       pushToken: null,
       photoUrl: null,
@@ -93,10 +103,11 @@ exports.createUser = onCall(async (request) => {
     });
   } catch (err) {
     await admin.auth().deleteUser(userRecord.uid);
-    throw new HttpsError('internal', `Profile write failed, login rolled back: ${err.message}`);
+    console.error('createUser profile', err);
+    throw new HttpsError('internal', 'The profile could not be saved, so the login was not created. Try again.');
   }
 
-  return { uid: userRecord.uid, email: email.trim() };
+  return { uid: userRecord.uid, email };
 });
 
 // Executive Notes — returns metadata for the most recently modified file in
@@ -136,7 +147,11 @@ exports.getExecutiveNotesFile = onCall({ secrets: ['DRIVE_SA_KEY'] }, async (req
     throw new HttpsError('permission-denied', 'Executive Notes is restricted.');
   }
 
-  const { driveUrl } = request.data || {};
+  // The folder an admin set, read here - not whatever folder the caller
+  // names, which let anyone with Executive Notes list any folder the Hub's
+  // Drive account can see (Dec 2026).
+  const settings = await admin.firestore().collection('appSettings').doc('executiveNotes').get();
+  const driveUrl = settings.exists ? settings.data().driveUrl : null;
   if (!driveUrl) {
     throw new HttpsError('invalid-argument', 'No Drive folder is configured.');
   }
@@ -165,7 +180,8 @@ exports.getExecutiveNotesFile = onCall({ secrets: ['DRIVE_SA_KEY'] }, async (req
       includeItemsFromAllDrives: true,
     });
   } catch (err) {
-    return { error: `Couldn't reach Google Drive: ${err.message}` };
+    console.error('getExecutiveNotesFile', err);
+    return { error: "Couldn't reach Google Drive. Try again in a minute." };
   }
 
   const file = res.data.files && res.data.files[0];
@@ -231,7 +247,8 @@ exports.sendInviteEmail = onCall({ secrets: ['RESEND_API_KEY'] }, async (request
     if (err.code === 'auth/user-not-found') {
       throw new HttpsError('not-found', 'No account exists for that email.');
     }
-    throw new HttpsError('internal', err.message);
+    console.error('sendInviteEmail link', err);
+    throw new HttpsError('internal', 'The link could not be made. Try again.');
   }
 
   // Their job and where they work, for "You've been set up as..." and the
@@ -242,7 +259,7 @@ exports.sendInviteEmail = onCall({ secrets: ['RESEND_API_KEY'] }, async (request
     const R = require('./routing');
     const found = await admin.firestore().collection('users').where('email', '==', email.trim()).limit(1).get();
     const p = found.empty ? null : found.docs[0].data();
-    job = p?.job ?? null;
+    job = p?.role === 'investor' || p?.job === 'Investor' ? 'Investor' : p?.job ?? null;
     const brands = p?.permissions?.brandIds ?? [];
     const own = ['General Manager', 'Assistant Manager', 'Kitchen Manager', 'Executive Chef', 'Sous Chef', 'Catering & Events'].includes(job);
     if (own && brands.length === 1) {
@@ -314,15 +331,27 @@ exports.requestPasswordReset = onCall({ secrets: ['RESEND_API_KEY'] }, async (re
 
   const db = admin.firestore();
 
-  const throttleRef = db.collection('passwordResetRequests').doc(email);
-  const last = await throttleRef.get();
-  if (last.exists && Date.now() - (last.data().at ?? 0) < 60 * 1000) return ok;
-  await throttleRef.set({ at: Date.now() });
-
-  const profiles = await db.collection('users').where('email', '==', email).limit(1).get();
+  // Looked up first, and the throttle written only for a real login - it used
+  // to write a record for any string anyone sent (Dec 2026). Older logins
+  // were saved with capitals, so both spellings are tried.
+  let profiles = await db.collection('users').where('email', '==', email).limit(1).get();
+  if (profiles.empty) {
+    try {
+      const rec = await admin.auth().getUserByEmail(email);
+      const byUid = await db.collection('users').doc(rec.uid).get();
+      if (byUid.exists) profiles = { empty: false, docs: [byUid] };
+    } catch {
+      return ok;
+    }
+  }
   if (profiles.empty) return ok;
   const profile = profiles.docs[0].data();
   if (profile.active === false) return ok;
+
+  const throttleRef = db.collection('passwordResetRequests').doc(profiles.docs[0].id);
+  const last = await throttleRef.get();
+  if (last.exists && Date.now() - (last.data().at ?? 0) < 60 * 1000) return ok;
+  await throttleRef.set({ at: Date.now() });
 
   let link;
   try {
@@ -381,3 +410,5 @@ Object.assign(exports, require('./openingLate'));
 Object.assign(exports, require('./outreach'));
 // Archive a leaver's Employee Files folder, after their offboarding docs are marked (22 Oct 2026).
 Object.assign(exports, require('./employeeFiles'));
+// Two-step sign-in: confirming the address, and an admin's reset (Dec 2026).
+Object.assign(exports, require('./twoStep'));

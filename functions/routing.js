@@ -40,6 +40,7 @@
 // Admins can see everything in the Hub; they are emailed only for what is
 // routed to them above.
 const admin = require('firebase-admin');
+const { isInvestor } = require('./caller');
 
 // Static locations, until brands and locations have one home (cleanup phase).
 // Locations added in the app carry their own brandId.
@@ -72,7 +73,8 @@ const notGhost = (u) => u.isGhost !== true;
 async function activeUsers() {
   const snap = await admin.firestore().collection('users').get();
   // Leavers and ghost accounts are nobody's audience (S11).
-  return snap.docs.map((d) => ({ uid: d.id, ...d.data() })).filter((u) => u.active !== false && u.isGhost !== true);
+  // Investors are nobody's audience either (Dec 2026).
+  return snap.docs.map((d) => ({ uid: d.id, ...d.data() })).filter((u) => u.active !== false && u.isGhost !== true && !isInvestor(u));
 }
 
 async function brandForLocation(locationId) {
@@ -92,7 +94,7 @@ async function brandForTarget(targetId) {
 // Admins and executives see every location; a manager sees what they were given.
 function seesLocation(u, brandId, locationId = null) {
   if (!brandId) return true;
-  if (u.role === 'admin') return true;
+  if (u.role === 'admin' || isInvestor(u)) return true;
   // An executive sees every restaurant only when their job's row says Where:
   // All or All brands - the same answer the screens give (15 Oct 2026). An
   // executive login on a job row that is limited to its own place (a GM row,

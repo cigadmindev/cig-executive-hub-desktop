@@ -11,7 +11,7 @@
 // screens, and an operations thread carries permit numbers and staffing
 // decisions that shouldn't be readable to anyone holding the phone.
 const { onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
-const { notifyPeople, ACTION, AMBIENT } = require('./notify');
+const { notifyPeople, ACTION, AMBIENT, expoHeaders } = require('./notify');
 const admin = require('firebase-admin');
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
@@ -33,7 +33,7 @@ async function sendToTokens(tokens, title, body) {
   try {
     const response = await fetch(EXPO_PUSH_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: expoHeaders(),
       body: JSON.stringify(messages),
     });
     const result = await response.json();

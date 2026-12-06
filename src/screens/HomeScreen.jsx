@@ -137,11 +137,19 @@ export default function HomeScreen() {
   const canOpenChecklist = hasFeature(user, 'openingChecklist');
 
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  // Investor logins (Dec 2026) have no work of their own: Home shows how the
+  // company is doing instead of a to-do list, and nothing to start.
+  const investor = user?.role === 'investor';
 
   // The four numbers (2 Nov 2026), now glass tiles (Nov 2026 redesign).
   // Always shown, zeros included: a number that disappears at zero reads as
   // missing rather than good news. Zero is grey. Each one opens something.
-  const tiles = [
+  const tiles = investor ? [
+    { key: 'open', n: summary.company.open, label: summary.company.open === 1 ? 'Restaurant open' : 'Restaurants open', color: summary.company.open > 0 ? 'var(--success)' : 'var(--text-quaternary)', go: null, hint: 'Locations open and trading' },
+    { key: 'opening', n: summary.company.opening, label: summary.company.opening === 1 ? 'Opening on the way' : 'Openings on the way', color: summary.company.opening > 0 ? 'var(--neon)' : 'var(--text-quaternary)', go: () => navigate('/opening-soon'), hint: 'Locations with an opening date ahead' },
+    { key: 'late', n: summary.company.late, label: 'Opening items late', color: summary.company.late > 0 ? 'var(--bad)' : 'var(--text-quaternary)', go: summary.openingSoon.length ? () => navigate('/opening-soon') : null, hint: 'Opening checklist items past their date, across every location' },
+    { key: 'renewals', n: summary.counts.renewals, label: summary.counts.renewals === 1 ? 'Renewal due' : 'Renewals due', color: summary.counts.renewals > 0 ? 'var(--warn)' : 'var(--text-quaternary)', go: summary.counts.renewalsTo ? () => navigate(summary.counts.renewalsTo) : null, hint: 'Licences and leases due soon' },
+  ] : [
     summary.counts.overdue !== null
       ? { key: 'mine', n: summary.counts.overdue, label: 'Your late items', color: summary.counts.overdue > 0 ? 'var(--bad)' : 'var(--text-quaternary)', go: () => needsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), hint: 'Your own late items, in For you' }
       : null,
@@ -208,7 +216,7 @@ export default function HomeScreen() {
             </section>
   ) : null;
 
-  const newButton = newItems.length ? (
+  const newButton = newItems.length && !investor ? (
     <div style={{ position: 'relative' }}>
       <button data-primary="" style={styles.newBtn} onClick={() => setNewOpen((v) => !v)} aria-expanded={newOpen} aria-haspopup="menu">+ New</button>
       {newOpen ? (
@@ -243,7 +251,9 @@ export default function HomeScreen() {
         </div>
         <h1 style={isNarrow ? styles.greetingNarrow : styles.greeting}>{greeting}, {firstName}.</h1>
         <p style={styles.needLine}>
-          {needCount ? (
+          {investor ? (
+            'Here is where every restaurant stands today.'
+          ) : needCount ? (
             <span style={{ color: 'var(--neon)', fontWeight: 600 }}>{needCount} thing{needCount === 1 ? '' : 's'} need{needCount === 1 ? 's' : ''} you</span>
           ) : (
             'Nothing needs you right now.'
@@ -276,7 +286,7 @@ export default function HomeScreen() {
                       onDeletePost={deletePost}
                       onDeleteComment={deleteComment}
                     />
-                    {user?.role === 'admin' || post.authorUid === user?.uid ? (
+                    {!investor && (user?.role === 'admin' || post.authorUid === user?.uid) ? (
                       <button style={styles.unpin} onClick={() => unpin(post.id)}>Remove from Home</button>
                     ) : null}
                   </div>
@@ -300,6 +310,31 @@ export default function HomeScreen() {
         {/* Left column: what needs you, then what got done lately - so on a
             computer the two columns end at about the same height. */}
         <div style={styles.side}>
+        {investor ? (
+          <section style={styles.card}>
+            <h2 style={styles.cardTitle}>Restaurants</h2>
+            <div style={styles.restList} data-stagger="">
+              {visibleBrands.map((item) => {
+                const b = summary.byBrand[item.id];
+                const bits = [];
+                if (b?.open) bits.push(`${b.open} open`);
+                if (b?.opening) bits.push(`${b.opening} opening soon`);
+                const line = bits.length ? bits.join(' · ') : 'Opening soon';
+                return (
+                  <button key={item.id} data-row="" style={styles.restRow} onClick={() => navigate(`/brand/${item.id}`)}>
+                    <span style={{ ...styles.chipDot, background: brandColors[item.name] ?? '#A1A1AA' }} />
+                    <span style={styles.rowText}>
+                      <span style={styles.rowTitleOne}>{item.name}</span>
+                      <span style={styles.rowSub}>{line}</span>
+                    </span>
+                    {b?.overdue ? <span style={styles.chipLate}>{b.overdue} late</span> : null}
+                    <span aria-hidden="true" style={styles.chev}>›</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ) : (
         <section ref={needsRef} style={{ ...styles.card, ...styles.forYou, scrollMarginTop: 16 }}>
           <h2 style={styles.cardTitle}>For you</h2>
           {summary.attention.length === 0 ? <p style={styles.empty}>Nothing needs your attention.</p> : null}
@@ -341,13 +376,14 @@ export default function HomeScreen() {
             })}
           </div>
         </section>
+        )}
         {stacked ? null : recentCard}
         </div>
 
         <div style={styles.side}>
           {/* On a phone there is no sidebar, so the restaurants get a card of
               their own here. A locked one asks for access, as before. */}
-          {isNarrow ? (
+          {isNarrow && !investor ? (
             <section style={styles.card}>
               <h2 style={styles.cardTitle}>Restaurants</h2>
               {/* One line each, like a phone's settings list (Glass, Nov 2026). */}
@@ -462,7 +498,8 @@ const glass = {
 const styles = {
   restList: { display: 'flex', flexDirection: 'column', marginTop: 4 },
   restRow: { display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 48, padding: '10px 4px', background: 'none', border: 'none', borderTop: '1px solid var(--border)', borderRadius: 0, textAlign: 'left', fontFamily: 'inherit', color: 'var(--text-primary)', cursor: 'pointer' },
-  page: { padding: '40px max(22px, min(48px, 4vw)) 56px', maxWidth: 1180, display: 'flex', flexDirection: 'column', gap: 20 },
+  // Centred on a wide screen rather than hugging the sidebar (Dec 2026).
+  page: { padding: '40px max(22px, min(48px, 4vw)) 56px', maxWidth: 1180, margin: '0 auto', width: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 20 },
   pageNarrow: { padding: '22px 16px 40px', display: 'flex', flexDirection: 'column', gap: 16 },
   hero: { display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 2 },
   heroTop: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 },

@@ -26,7 +26,7 @@ export function AnnouncementsProvider({ children }) {
       setRaw([]);
       return undefined;
     }
-    const source = user.role === 'admin' || folders.includes('financials')
+    const source = user.role === 'admin' || user.role === 'investor' || folders.includes('financials')
       ? collection(db, COLLECTION)
       : query(collection(db, COLLECTION), where('categoryId', 'in', folders));
     const unsubscribe = onSnapshot(source, (snapshot) => {

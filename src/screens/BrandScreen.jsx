@@ -210,7 +210,15 @@ export default function BrandScreen() {
       ) : null}
 
       {allLocations.length === 0 ? (
-        <p style={styles.hint}>No locations yet. Check back once this brand launches.</p>
+        // A brand still on the drawing board (Dec 2026): a proper card rather
+        // than a line of small print, since this is a page investors open.
+        <div style={styles.comingCard}>
+          <span style={{ ...styles.comingDot, background: brandColors[brand.name] ?? 'var(--neon)' }} />
+          <div style={{ minWidth: 0 }}>
+            <p style={styles.comingTitle}>Opening soon</p>
+            <p style={styles.comingText}>{brand.name}'s first location isn't in the Hub yet. Its checklist, dates and contacts appear here as soon as it is.</p>
+          </div>
+        </div>
       ) : (
         <div style={styles.grid}>
           {allLocations.map((loc) => (
@@ -342,6 +350,13 @@ const styles = {
   cancelButton: { minHeight: 40, flex: 1, padding: '9px 0', borderRadius: 999, border: '1px solid var(--border)', color: 'var(--text-secondary)', fontSize: 12 },
   saveButton: { flex: 1, padding: '9px 0', borderRadius: 999, background: 'var(--ink)', color: 'var(--ink-text)', fontWeight: 600, fontSize: 12, textTransform: 'none' },
   hint: { color: 'var(--text-secondary)', fontSize: 13 },
+  comingCard: {
+    display: 'flex', alignItems: 'flex-start', gap: 16, padding: '22px 24px', maxWidth: 560,
+    background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 24, boxShadow: 'var(--shadow-md)',
+  },
+  comingDot: { width: 28, height: 28, borderRadius: 14, flexShrink: 0, marginTop: 2, boxShadow: 'inset 0 0 0 2px rgba(255,255,255,0.7)' },
+  comingTitle: { margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text-primary)' },
+  comingText: { margin: '4px 0 0', fontSize: 14, lineHeight: 1.5, color: 'var(--text-secondary)' },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 14 },
   cardWrap: { position: 'relative' },
   cardLocked: { opacity: 0.55 },

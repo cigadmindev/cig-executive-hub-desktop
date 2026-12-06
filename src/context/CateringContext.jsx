@@ -28,7 +28,7 @@ export function CateringProvider({ children }) {
       setEnquiries([]);
       return;
     }
-    const seesAll = user.role === 'admin' || user.role === 'executive' || user.permissions?.seesAllCatering === true;
+    const seesAll = ['admin', 'executive', 'investor'].includes(user.role) || user.permissions?.seesAllCatering === true;
     const mine = user.permissions?.brandIds ?? [];
     if (!seesAll && mine.length === 0) {
       setEnquiries([]);
@@ -299,7 +299,7 @@ export function CateringProvider({ children }) {
   // narrowed to their own locations when their row says "Own location".
   const canSee = (e) => {
     if (!user) return false;
-    if (user.role === 'admin') return true;
+    if (user.role === 'admin' || user.role === 'investor') return true;
     // Ben (27 Oct 2026): every enquiry at every location, read only.
     if (user.permissions?.seesAllCatering === true) return true;
     if (accessLevel(user, 'catering') === 'none') return false;

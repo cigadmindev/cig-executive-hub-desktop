@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { signInWithEmailAndPassword } from 'firebase/auth';
+import { noteFreshSignIn } from '../context/AuthContext';
 import { auth } from '../firebaseConfig';
 import { plainError } from '../lib/errors';
 
@@ -42,7 +43,7 @@ export default function WelcomeScreen() {
 
   const submit = async () => {
     setError(null);
-    if (password.length < 8) return setError('Use at least eight characters.');
+    if (password.length < 12) return setError('Use at least twelve characters. A short phrase works well.');
     if (password !== confirm) return setError('Those two do not match.');
 
     setSaving(true);
@@ -51,6 +52,7 @@ export default function WelcomeScreen() {
       const res = await fn({ token, password });
       // Straight in, rather than sending them back to sign in with something
       // they typed ten seconds ago.
+      noteFreshSignIn();
       await signInWithEmailAndPassword(auth, res.data.email, password);
       navigate('/', { replace: true });
     } catch (err) {
@@ -89,7 +91,7 @@ export default function WelcomeScreen() {
             <input
               style={styles.input}
               type="password"
-              placeholder="At least 8 characters"
+              placeholder="At least 12 characters"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoFocus
