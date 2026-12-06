@@ -205,6 +205,9 @@ export function featureAllowed(user, key) {
   if (!user) return false;
   if (user.role === 'admin') return true;
   if (key === 'support') return true;
+  // Integrations is all "Coming soon" for now: not something to show an
+  // investor (Dec 2026).
+  if (key === 'integrations' && isInvestor(user)) return false;
   // One extra part of the Hub given to one person by an approved request.
   if ((user.permissions?.extraFeatures ?? []).includes(key)) return true;
   const col = FEATURE_COLUMN[key];

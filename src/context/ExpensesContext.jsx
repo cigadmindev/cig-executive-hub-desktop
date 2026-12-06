@@ -5,6 +5,7 @@ import { ref as storageRef, uploadBytes } from 'firebase/storage';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { db, storage } from '../firebaseConfig';
 import { useAuth } from './AuthContext';
+import { isInvestorLock } from '../readOnly/state';
 
 // Receipts are filed under Sam's accounts (9 Oct 2026) - the expenseAccounts
 // collection, which Finance looks after in the Hub. Receipts filed before
@@ -293,7 +294,9 @@ export function ExpensesProvider({ children }) {
     a.remove();
     URL.revokeObjectURL(objectUrl);
 
-    if (which !== 'photos') {
+    // An investor's download is a look, not the bookkeeper's hand-off: it
+    // doesn't mark the report as collected (Dec 2026).
+    if (which !== 'photos' && !isInvestorLock()) {
       await httpsCallable(fns, 'confirmExpenseReportDownloaded')({ dateKey });
     }
   };

@@ -75,8 +75,12 @@ export function ThemeProvider({ children }) {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', dark ? '#0E1118' : '#EDF1F6');
+    // The browser bar matches the page's own background (index.html has the
+    // same two colours for before the app loads). Both tags are set, so a
+    // chosen appearance wins over the system one.
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      meta.setAttribute('content', dark ? '#202226' : '#ECE5D9');
+    });
   }, [dark]);
 
   const setAppearance = (next) => {
