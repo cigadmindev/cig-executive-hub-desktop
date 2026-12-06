@@ -128,22 +128,35 @@ async function checklistsFolder(locationId, d) {
     .where('categoryId', '==', 'operations')
     .where('itemName', '==', CHECKLISTS)
     .get();
-  const url = snap.docs.map((x) => x.data().driveUrl).find(Boolean) ?? null;
-  const m = url && url.match(/folders\/([\w-]+)/);
-  if (!m) throw new HttpsError('failed-precondition', "This location's Drive folders aren't set up yet - run Drive setup for it first.");
-  if (!d || await openable(d, m[1])) return m[1];
+  // A location can hold two records for this folder (the old spelling and
+  // the encoded one). The app shows one, filing used to take the other: now
+  // every saved id is tried, and any record that disagrees is corrected.
+  const idOf = (x) => (String(x.data().driveUrl ?? '').match(/folders\/([\w-]+)/) ?? [])[1];
+  const ids = [...new Set(snap.docs.map(idOf).filter(Boolean))];
+  if (!ids.length) throw new HttpsError('failed-precondition', "This location's Drive folders aren't set up yet - run Drive setup for it first.");
+  if (!d) return ids[0];
 
-  console.error(`Checklists folder ${m[1]} for ${locationId} can't be opened - looking for it by name.`);
-  const found = await refindChecklists(d, locationId);
-  if (!found) {
-    throw new HttpsError('failed-precondition',
-      "The Hub can't open this location's Opening & Closing Checklists folder in Drive (" + m[1] + '). It may have been moved, deleted, or the Hub lost access to it. Nothing is lost - the list stays open; tell an admin.');
+  let good = null;
+  for (const id of ids) {
+    if (await openable(d, id)) { good = id; break; }
+    console.error(`Checklists folder ${id} for ${locationId} can't be opened.`);
   }
-  const batch = admin.firestore().batch();
-  snap.docs.forEach((x) => batch.update(x.ref, { driveUrl: 'https://drive.google.com/drive/folders/' + found, updatedAt: Date.now(), updatedBy: 'Re-found automatically (was ' + m[1] + ')' }));
-  await batch.commit();
-  console.log(`Checklists folder for ${locationId}: ${m[1]} → ${found}`);
-  return found;
+  if (!good) {
+    console.error(`No saved checklists folder for ${locationId} opens - looking for it by name.`);
+    good = await refindChecklists(d, locationId);
+  }
+  if (!good) {
+    throw new HttpsError('failed-precondition',
+      "The Hub can't open this location's Opening & Closing Checklists folder in Drive (" + ids.join(', ') + '). It may have been moved, deleted, or the Hub lost access to it. Nothing is lost - the list stays open; tell an admin.');
+  }
+  const wrong = snap.docs.filter((x) => idOf(x) !== good);
+  if (wrong.length) {
+    const batch = admin.firestore().batch();
+    wrong.forEach((x) => batch.update(x.ref, { driveUrl: 'https://drive.google.com/drive/folders/' + good, updatedAt: Date.now(), updatedBy: 'Corrected automatically (was ' + (idOf(x) ?? 'blank') + ')' }));
+    await batch.commit();
+    console.log(`Checklists folder for ${locationId}: corrected ${wrong.map((x) => x.id + ' (' + idOf(x) + ')').join(', ')} → ${good}`);
+  }
+  return good;
 }
 
 // ---- The PDF: the signed-off record (18 Oct 2026) ----
