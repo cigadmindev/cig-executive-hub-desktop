@@ -32,8 +32,11 @@ const { requireLive } = require('./caller');
 const ZONE = 'America/Chicago';
 const COLLECTION = 'dailyChecklists';
 const FOLDER = 'application/vnd.google-apps.folder';
-const DRIVE_ID = '0ANOluAAxZB7lUk9PVA';
-const SHARED = { corpora: 'drive', driveId: DRIVE_ID, includeItemsFromAllDrives: true, supportsAllDrives: true };
+// Looking inside one folder (6 Dec 2026): searched across every drive the
+// Hub can see, not only the shared drive above. A checklists folder moved to
+// another shared drive was otherwise never found inside, so a new month
+// folder was made and the upload aimed at a folder the search couldn't see.
+const CHILDREN = { corpora: 'allDrives', includeItemsFromAllDrives: true, supportsAllDrives: true };
 
 // The lists each location runs - kept in step with src/data/dailyChecklists.js.
 const LISTS = {
@@ -72,7 +75,7 @@ async function drive() {
 }
 async function ensureChild(d, parentId, name) {
   const esc = String(name).replace(/'/g, "\\'");
-  const found = await d.files.list({ q: `'${parentId}' in parents and name = '${esc}' and mimeType = '${FOLDER}' and trashed = false`, fields: 'files(id)', pageSize: 1, ...SHARED });
+  const found = await d.files.list({ q: `'${parentId}' in parents and name = '${esc}' and mimeType = '${FOLDER}' and trashed = false`, fields: 'files(id)', pageSize: 1, ...CHILDREN });
   if (found.data.files?.[0]) return found.data.files[0].id;
   const made = await d.files.create({ requestBody: { name, mimeType: FOLDER, parents: [parentId] }, fields: 'id', supportsAllDrives: true });
   return made.data.id;
@@ -83,16 +86,77 @@ async function ensureChild(d, parentId, name) {
 // Looked up by location and folder name rather than by document id: older
 // links (Starkville's) were saved before ids were encoded, so the same folder
 // can sit under either spelling (10 Oct 2026).
-async function checklistsFolder(locationId) {
+//
+// Checked before anything is filed into it (6 Dec 2026): sign-offs at both
+// Taste locations failed with "File not found: <folder id>" after the
+// shared-drive changes on 5 Dec. If the saved folder can't be opened (moved,
+// deleted, or the Hub's Drive account lost access), the folder is looked for
+// again by name - Operations › Opening & Closing Checklists under this
+// location's folder - and the link is corrected. If it can't be found, the
+// manager gets an error that says what's wrong instead of a bare Drive id.
+const CHECKLISTS = 'Opening & Closing Checklists';
+async function openable(d, id) {
+  try {
+    const f = await d.files.get({ fileId: id, fields: 'id, trashed, mimeType', supportsAllDrives: true });
+    return !f.data.trashed && f.data.mimeType === FOLDER;
+  } catch (err) {
+    if (err.code === 404 || err.code === 403) return false;
+    throw err;
+  }
+}
+const plain = (s) => String(s ?? '').toLowerCase().replace(/^taste\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim();
+async function refindChecklists(d, locationId) {
+  const where = plain(await R.locationName(locationId));
+  const res = await d.files.list({
+    q: `name = '${CHECKLISTS.replace(/'/g, "\\'")}' and mimeType = '${FOLDER}' and trashed = false`,
+    fields: 'files(id, parents)', pageSize: 50, ...CHILDREN,
+  });
+  const hits = [];
+  for (const f of res.data.files ?? []) {
+    try {
+      const ops = (await d.files.get({ fileId: f.parents?.[0], fields: 'name, parents', supportsAllDrives: true })).data;
+      if (plain(ops.name) !== 'operations') continue;
+      const loc = (await d.files.get({ fileId: ops.parents?.[0], fields: 'name', supportsAllDrives: true })).data;
+      if (where && plain(loc.name) === where) hits.push(f.id);
+    } catch (e) { /* a folder we can't climb out of isn't this location's */ }
+  }
+  return hits.length === 1 ? hits[0] : null;
+}
+async function checklistsFolder(locationId, d) {
   const snap = await admin.firestore().collection('categoryDriveLinks')
     .where('locationId', '==', locationId)
     .where('categoryId', '==', 'operations')
-    .where('itemName', '==', 'Opening & Closing Checklists')
+    .where('itemName', '==', CHECKLISTS)
     .get();
-  const url = snap.docs.map((d) => d.data().driveUrl).find(Boolean) ?? null;
-  const m = url && url.match(/folders\/([\w-]+)/);
-  if (!m) throw new HttpsError('failed-precondition', "This location's Drive folders aren't set up yet - run Drive setup for it first.");
-  return m[1];
+  // A location can hold two records for this folder (the old spelling and
+  // the encoded one). The app shows one, filing used to take the other: now
+  // every saved id is tried, and any record that disagrees is corrected.
+  const idOf = (x) => (String(x.data().driveUrl ?? '').match(/folders\/([\w-]+)/) ?? [])[1];
+  const ids = [...new Set(snap.docs.map(idOf).filter(Boolean))];
+  if (!ids.length) throw new HttpsError('failed-precondition', "This location's Drive folders aren't set up yet - run Drive setup for it first.");
+  if (!d) return ids[0];
+
+  let good = null;
+  for (const id of ids) {
+    if (await openable(d, id)) { good = id; break; }
+    console.error(`Checklists folder ${id} for ${locationId} can't be opened.`);
+  }
+  if (!good) {
+    console.error(`No saved checklists folder for ${locationId} opens - looking for it by name.`);
+    good = await refindChecklists(d, locationId);
+  }
+  if (!good) {
+    throw new HttpsError('failed-precondition',
+      "The Hub can't open this location's Opening & Closing Checklists folder in Drive (" + ids.join(', ') + '). It may have been moved, deleted, or the Hub lost access to it. Nothing is lost - the list stays open; tell an admin.');
+  }
+  const wrong = snap.docs.filter((x) => idOf(x) !== good);
+  if (wrong.length) {
+    const batch = admin.firestore().batch();
+    wrong.forEach((x) => batch.update(x.ref, { driveUrl: 'https://drive.google.com/drive/folders/' + good, updatedAt: Date.now(), updatedBy: 'Corrected automatically (was ' + (idOf(x) ?? 'blank') + ')' }));
+    await batch.commit();
+    console.log(`Checklists folder for ${locationId}: corrected ${wrong.map((x) => x.id + ' (' + idOf(x) + ')').join(', ')} → ${good}`);
+  }
+  return good;
 }
 
 // ---- The PDF: the signed-off record (18 Oct 2026) ----
@@ -137,6 +201,8 @@ async function drawPdf(r, locationName, photos = {}) {
   const blocks = [];
   let cur = null;
   r.tasks.forEach((t, i) => {
+    // Weekly Tasks (6 Dec 2026): only the ones picked go on the record.
+    if (!t.group && t.pick && !t.done && !(t.note ?? '').trim()) return;
     if (t.group) { cur = { name: t.group.replace(/^\d+\.\s*/, ''), tasks: [] }; blocks.push(cur); return; }
     if (!cur) { cur = { name: r.title.replace(/ Checklist$/, ''), tasks: [] }; blocks.push(cur); }
     cur.tasks.push({ ...t, i });
@@ -261,7 +327,7 @@ const chefsAt = (users, brandId, locationId) => R.atLocation(users, CHEF_JOBS, b
 // Operations › Temperature Logs, next to the checklists folder. Made the first
 // time, and linked to the Hub's "Temperature Logs" tile so chefs can open it.
 async function tempLogsFolder(d, locationId, brandId) {
-  const checklists = await checklistsFolder(locationId);
+  const checklists = await checklistsFolder(locationId, d);
   const meta = await d.files.get({ fileId: checklists, fields: 'parents', supportsAllDrives: true });
   const operations = meta.data.parents?.[0];
   if (!operations) throw new HttpsError('failed-precondition', "This location's Operations folder could not be found in Drive.");
@@ -401,13 +467,18 @@ exports.fileDailyChecklist = onCall({ timeoutSeconds: 120, memory: '512MiB' }, a
     if (x.status === 'filing' && Date.now() - (x.filingAt ?? 0) < 5 * 60 * 1000) return { busy: true };
     const open = notOpen ? [] : x.kind === 'log'
       ? (x.items ?? []).flatMap((_, i) => (x.times ?? []).map((__, c) => x.cells?.[i + '_' + c])).filter((v) => !v || (!v.temp && !v.note))
-      : (x.tasks ?? []).filter((t) => !t.group && !t.done && !t.note);
+      : (x.tasks ?? []).filter((t) => !t.group && !t.pick && !t.done && !t.note);
     if (open.length) return { open: open.length };
+    // The Weekly Tasks box (6 Dec 2026): any may be left, but at least one
+    // must be ticked. Same rule as progressOf in src/data/dailyChecklists.js.
+    const picks = notOpen || x.kind === 'log' ? [] : (x.tasks ?? []).filter((t) => !t.group && t.pick);
+    if (picks.length && !picks.some((t) => t.done)) return { pick: true };
     tx.update(ref, { status: 'filing', filingAt: Date.now() });
     return { r: x };
   });
   if (claim.already) return { ok: true, already: true, fileUrl: claim.r.fileUrl };
   if (claim.busy) throw new HttpsError('aborted', 'Someone is signing this off right now - give it a moment.');
+  if (claim.pick) throw new HttpsError('failed-precondition', 'Tick at least one Weekly Task before signing off.');
   if (claim.open) throw new HttpsError('failed-precondition', isLog ? claim.open + ' box(es) still have no temperature or note.' : claim.open + ' task(s) are neither ticked nor noted.');
   const r = claim.r;
   try {
@@ -435,13 +506,13 @@ exports.fileDailyChecklist = onCall({ timeoutSeconds: 120, memory: '512MiB' }, a
 
   const d = await drive();
   // The temperature log has its own folder beside the checklists (18 Oct 2026).
-  const parent = isLog ? await tempLogsFolder(d, r.locationId, r.brandId) : await checklistsFolder(r.locationId);
+  const parent = isLog ? await tempLogsFolder(d, r.locationId, r.brandId) : await checklistsFolder(r.locationId, d);
   const month = await ensureChild(d, parent, r.dateKey.slice(0, 7));
   const name = r.dateKey + ' ' + r.title.replace(' Checklist', '') + (notOpen ? ' (not open)' : '') + '.pdf';
   // Already in Drive from a run that uploaded but did not finish? Use that
   // one rather than filing a second copy.
   const esc = name.replace(/'/g, "\\'");
-  const existing = await d.files.list({ q: `'${month}' in parents and name = '${esc}' and trashed = false`, fields: 'files(id, webViewLink)', pageSize: 1, ...SHARED });
+  const existing = await d.files.list({ q: `'${month}' in parents and name = '${esc}' and trashed = false`, fields: 'files(id, webViewLink)', pageSize: 1, ...CHILDREN });
   const file = existing.data.files?.[0]
     ? { data: existing.data.files[0] }
     : await d.files.create({
@@ -457,7 +528,7 @@ exports.fileDailyChecklist = onCall({ timeoutSeconds: 120, memory: '512MiB' }, a
       n++;
       const pname = r.dateKey + ' ' + r.title.replace(' Checklist', '') + ' - ' + String(ph.title).replace(/[\\/:*?"<>|]/g, '').slice(0, 40) + ' ' + n + '.' + ph.type;
       const pesc = pname.replace(/'/g, "\\'");
-      const dupe = await d.files.list({ q: `'${month}' in parents and name = '${pesc}' and trashed = false`, fields: 'files(id)', pageSize: 1, ...SHARED });
+      const dupe = await d.files.list({ q: `'${month}' in parents and name = '${pesc}' and trashed = false`, fields: 'files(id)', pageSize: 1, ...CHILDREN });
       if (dupe.data.files?.[0]) continue;
       await d.files.create({
         requestBody: { name: pname, parents: [month] },
