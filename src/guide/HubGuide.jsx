@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Orb from './Orb';
 import Icon from '../components/Icon';
@@ -161,49 +161,118 @@ function GuideInner() {
   const [dockLeft, setDockLeft] = useState(92);
   const PANEL_W = 400;
   // The orb's trip between its home (sidebar or header) and the panel.
-  const [flight, setFlight] = useState(null); // { x, y, s, to }
+  const [flight, setFlight] = useState(null); // { from, to, opening, id }
   const [headOrbShown, setHeadOrbShown] = useState(false);
+  // On a computer the panel shows a beat after `open`, once the page has made room.
+  const [panelShown, setPanelShown] = useState(false);
   const firstRun = useRef(true);
   useEffect(() => {
     const root = document.documentElement;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (isNarrow) root.setAttribute('data-guide-narrow', '');
+    else root.removeAttribute('data-guide-narrow');
+    const first = firstRun.current;
+    firstRun.current = false;
+
+    // On a phone: the sheet slides up and the orb pops up in it (CSS).
+    if (isNarrow) {
+      if (open) root.setAttribute('data-guide-open', '');
+      else root.removeAttribute('data-guide-open');
+      if (open) root.setAttribute('data-guide-orb-away', '');
+      else root.removeAttribute('data-guide-orb-away');
+      setPanelShown(open);
+      setHeadOrbShown(open);
+      return undefined;
+    }
+
+    // On a computer (smoothed Dec 2026). Giving the panel its room means the
+    // whole glass page is laid out and painted again, which is slow. So
+    // nothing waits on it while things move: opening, the page just slides
+    // over (a transform, no layout) while the panel slides out and the orb
+    // flies; only once everything has landed does the page actually take its
+    // narrower width. Closing runs the other way round.
     const home = [...document.querySelectorAll('[data-guide-orb]')].find((el) => el.offsetParent !== null);
     const homeRect = home?.getBoundingClientRect();
     const sidebar = document.querySelector('[data-hub-sidebar]');
     const left = sidebar ? Math.round(sidebar.getBoundingClientRect().right) + 14 : 92;
+    const content = document.querySelector('[data-hub-content]');
+    const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    const push = PANEL_W + 14;
+    const panelOrb = { x: left + 17, y: 29, s: 40 };
+    const homeOrb = homeRect ? { x: homeRect.left, y: homeRect.top, s: homeRect.width } : null;
+    const moving = !reduce && !first;
+    let timer = 0, raf = 0;
+
     if (open) {
       root.setAttribute('data-guide-open', '');
       root.setAttribute('data-guide-orb-away', '');
-      if (!isNarrow) {
-        setDockLeft(left);
-        root.style.setProperty('--guide-push', PANEL_W + 14 + 'px');
+      setDockLeft(left);
+      setPanelShown(true);
+      setHeadOrbShown(!moving || !homeOrb);
+      if (moving && homeOrb) setFlight({ from: homeOrb, to: panelOrb, opening: true, id: Date.now() });
+      if (moving && content) {
+        content.animate([{ transform: 'none' }, { transform: `translateX(${push}px)` }], { duration: 480, easing: ease, fill: 'forwards' });
+        timer = setTimeout(() => {
+          root.style.setProperty('--guide-push', push + 'px');
+          content.getAnimations().forEach((a) => a.cancel());
+        }, 500);
+      } else {
+        root.style.setProperty('--guide-push', push + 'px');
       }
     } else {
       root.removeAttribute('data-guide-open');
-      root.style.setProperty('--guide-push', '0px');
-    }
-    if (firstRun.current) { firstRun.current = false; return undefined; }
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    // On a phone, or with reduced motion, no trip: the orb shrinks away and
-    // pops up in the sheet (CSS), and comes back the same way.
-    if (isNarrow || reduce || !homeRect) {
-      setHeadOrbShown(open);
-      if (!open) root.removeAttribute('data-guide-orb-away');
-      return undefined;
-    }
-    const panelOrb = { x: left + 17, y: 29, s: 40 };
-    const homeOrb = { x: homeRect.left, y: homeRect.top, s: homeRect.width };
-    const from = open ? homeOrb : panelOrb;
-    const to = open ? panelOrb : homeOrb;
-    setHeadOrbShown(false);
-    setFlight({ ...from, to: null });
-    const t1 = requestAnimationFrame(() => requestAnimationFrame(() => setFlight({ ...from, to })));
-    const t2 = setTimeout(() => {
-      setFlight(null);
-      if (open) setHeadOrbShown(true);
+      setPanelShown(false);
+      setHeadOrbShown(false);
+      if (moving && homeOrb) setFlight({ from: panelOrb, to: homeOrb, opening: false, id: Date.now() });
       else root.removeAttribute('data-guide-orb-away');
-    }, 640);
-    return () => { cancelAnimationFrame(t1); clearTimeout(t2); };
+      if (moving && content) {
+        // Back to full width while held in place, then slide home.
+        timer = setTimeout(() => {
+          content.style.transform = `translateX(${push}px)`;
+          root.style.setProperty('--guide-push', '0px');
+          raf = requestAnimationFrame(() => requestAnimationFrame(() => {
+            content.style.transform = '';
+            content.animate([{ transform: `translateX(${push}px)` }, { transform: 'none' }], { duration: 480, easing: ease });
+          }));
+        }, 360);
+      } else {
+        root.style.setProperty('--guide-push', '0px');
+      }
+    }
+    return () => { clearTimeout(timer); cancelAnimationFrame(raf); };
   }, [open, isNarrow]);
+
+  // The trip itself (smoothed Dec 2026): one element drawn where the orb
+  // lands, moved and scaled from where it starts with the compositor
+  // (transform only, so no layout work per frame) on a soft ease-out. The
+  // orb at home vanishes the instant the traveller covers it, and the one
+  // in the panel appears the instant it lands, so there's never a double.
+  const flyRef = useRef(null);
+  useLayoutEffect(() => {
+    const el = flyRef.current;
+    if (!flight || !el) return undefined;
+    const { from, to, opening } = flight;
+    const dx = from.x - to.x;
+    const dy = from.y - to.y;
+    const sc = from.s / to.s;
+    const anim = el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(${sc})` },
+        { transform: 'translate(0px, 0px) scale(1)' },
+      ],
+      { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
+    );
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      if (opening) setHeadOrbShown(true);
+      else document.documentElement.removeAttribute('data-guide-orb-away');
+      setFlight(null);
+    };
+    anim.onfinish = finish;
+    return () => { anim.onfinish = null; anim.cancel(); };
+  }, [flight]);
   useEffect(() => () => {
     const root = document.documentElement;
     root.removeAttribute('data-guide-open');
@@ -223,11 +292,12 @@ function GuideInner() {
 
   useEffect(() => {
     if (!open) return;
-    setTimeout(() => inputRef.current?.focus(), 220);
+    setTimeout(() => inputRef.current?.focus(), 560);
     if (!greeted.current) {
       greeted.current = true;
       const g = openingLines(ctxRef.current);
-      say({ text: g.text, chips: g.chips }, 260);
+      // After the orb has landed, so the typing doesn't share its frames.
+      say({ text: g.text, chips: g.chips }, isNarrow ? 420 : 600);
     }
   }, [open]);
 
@@ -320,21 +390,17 @@ function GuideInner() {
     e.currentTarget.textContent = 'Copied';
   };
 
-  const fly = flight ? (flight.to ?? flight) : null;
   return (
     <>
       {open && isNarrow ? <div style={s.scrim} onClick={() => setOpen(false)} aria-hidden="true" /> : null}
-      {fly ? (
-        <div
-          aria-hidden="true"
-          style={{ ...s.flyer, left: fly.x, top: fly.y, width: fly.s, height: fly.s, transition: flight.to ? s.flyer.transition : 'none' }}
-        >
-          <Orb mood="think" size={40} />
+      {flight ? (
+        <div key={flight.id} ref={flyRef} aria-hidden="true" style={{ ...s.flyer, left: flight.to.x, top: flight.to.y, width: flight.to.s, height: flight.to.s }}>
+          <Orb mood="listen" size={flight.to.s} />
         </div>
       ) : null}
 
       <section
-        style={{ ...s.panel, ...(isNarrow ? s.panelNarrow : { left: dockLeft, width: PANEL_W }), ...(open ? s.panelOpen : isNarrow ? s.sheetShut : s.panelShut) }}
+        style={{ ...s.panel, ...(isNarrow ? s.panelNarrow : { left: dockLeft, width: PANEL_W }), ...((isNarrow ? open : panelShown) ? s.panelOpen : isNarrow ? s.sheetShut : s.panelShut) }}
         aria-label="Hub Guide"
         data-guide-panel=""
         data-sheet={isNarrow ? '' : undefined}
@@ -344,7 +410,7 @@ function GuideInner() {
           <button style={s.grabber} onClick={() => setOpen(false)} aria-label="Close the Guide"><span style={s.grabberBar} /></button>
         ) : null}
         <div style={isNarrow ? s.headNarrow : s.head}>
-          <span className={isNarrow && open ? 'hub-guide-pop' : undefined} style={{ display: 'flex', opacity: headOrbShown || (isNarrow && open) ? 1 : 0, transition: 'opacity 0.15s ease' }}>
+          <span className={isNarrow && open ? 'hub-guide-pop' : undefined} style={{ display: 'flex', borderRadius: '50%', opacity: headOrbShown || (isNarrow && open) ? 1 : 0 }}>
             <Orb mood={mood} size={isNarrow ? 64 : 40} />
           </span>
           <div style={{ minWidth: 0, textAlign: isNarrow ? 'center' : undefined }}>
@@ -455,9 +521,8 @@ const s = {
   scrim: { position: 'fixed', inset: 0, zIndex: 280, background: 'rgba(20,24,32,0.12)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)', animation: 'hubFade 0.25s ease' },
   // The orb on its way between its home and the panel (Dec 2026).
   flyer: {
-    position: 'fixed', zIndex: 400, borderRadius: '50%', overflow: 'hidden', pointerEvents: 'none',
-    display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 30px rgba(20,24,32,0.3)',
-    transition: 'left 0.6s cubic-bezier(0.34,1.3,0.64,1), top 0.6s cubic-bezier(0.34,1.3,0.64,1), width 0.6s ease, height 0.6s ease',
+    position: 'fixed', zIndex: 400, borderRadius: '50%', overflow: 'hidden', pointerEvents: 'none', transformOrigin: '0 0', willChange: 'transform',
+    display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(20, 26, 30, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.35)',
   },
   // On a computer: docked beside the sidebar, the page pushed over to make room.
   panel: {

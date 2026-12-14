@@ -255,7 +255,7 @@ export default function AppLayout({ children }) {
         fullSidebar
       )}
 
-      <div style={styles.content} ref={contentRef}>
+      <div style={styles.content} ref={contentRef} data-hub-content="">
         <ViewAsBar />
         <PageWidthContext.Provider value={pageWidth}>{children}</PageWidthContext.Provider>
       </div>
@@ -409,7 +409,7 @@ function SidebarRestaurants({ user, hasBrandAccess, hasLocationAccess, getByBran
 
 const styles = {
   // The page sits on the colour wash; the sidebar floats on it as glass.
-  window: { display: 'flex', height: '100vh', background: 'transparent', padding: 14, gap: 14, boxSizing: 'border-box', position: 'relative' },
+  window: { display: 'flex', height: '100vh', background: 'transparent', padding: 14, gap: 14, boxSizing: 'border-box', position: 'relative', overflow: 'hidden' },
   // A 64px space in the layout; the strip itself floats over it so it can
   // widen over the page without pushing anything.
   railWrap: { position: 'relative', flexShrink: 0, width: 64, zIndex: 60 },
@@ -538,7 +538,7 @@ const styles = {
   userRole: { fontSize: 12, color: 'var(--text-tertiary)' },
   // The page scrolls inside its own area, on the wash.
   // --guide-push: the Hub Guide's room when it's open beside the sidebar.
-  content: { flex: 1, overflow: 'auto', background: 'var(--bg-window)', borderRadius: 26, minWidth: 0, marginLeft: 'var(--guide-push, 0px)', transition: 'margin-left 0.5s cubic-bezier(0.2, 0.9, 0.2, 1)' },
+  content: { flex: 1, overflow: 'auto', background: 'var(--bg-window)', borderRadius: 26, minWidth: 0, marginLeft: 'var(--guide-push, 0px)' },
   guideRow: {
     display: 'flex', alignItems: 'center', gap: 7, width: '100%', padding: '7px 12px 7px 9px', marginTop: 2, borderRadius: 13,
     border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 15, fontWeight: 600, color: 'var(--text-secondary)',

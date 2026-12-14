@@ -1092,7 +1092,8 @@ html.is-app * { touch-action: manipulation; -webkit-tap-highlight-color: transpa
 }
 .hub-guide-btn:hover .hub-guide-orb, .hub-guide-row:hover .hub-guide-orb { transform: scale(1.1); }
 .hub-guide-btn:active .hub-guide-orb, .hub-guide-row:active .hub-guide-orb { transform: scale(0.92); }
-html[data-guide-orb-away] .hub-guide-orb { opacity: 0; transform: scale(0.4); }
+html[data-guide-orb-away] .hub-guide-orb { opacity: 0; transition: none; }
+html[data-guide-orb-away][data-guide-narrow] .hub-guide-orb { transform: scale(0.4); transition: transform 0.3s ease, opacity 0.22s ease; }
 .hub-guide-pop { animation: hubGuidePop 0.55s cubic-bezier(0.34, 1.4, 0.64, 1) 0.25s both; }
 @keyframes hubGuidePop { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .hub-guide-orb { transition: none; } .hub-guide-pop { animation: none; } }
