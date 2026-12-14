@@ -1000,6 +1000,21 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow write: if isAdmin();
     }
+    // Taste training (Dec 2026). Quiz questions and answers: admins only -
+    // quizzes are dealt and marked by the server. Progress: the trainee
+    // ticks off videos they've watched; scores are written by the server.
+    match /trainingQuiz/{day} {
+      allow read, write: if isAdmin();
+    }
+    match /trainingProgress/{uid} {
+      allow read: if isLive() && (request.auth.uid == uid || isAdminOrExecutive()
+        || (matrixRow() in ['gm', 'agm', 'chef', 'km'] && 'taste' in myBrands()));
+      allow create: if isLive() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'watched', 'maxPos']);
+      allow update: if isLive() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['watched', 'maxPos']);
+      allow delete: if false;
+    }
     match /hubHistory/{id} {
       allow read, create: if isAdmin();
       allow update, delete: if false;

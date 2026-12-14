@@ -112,6 +112,8 @@ const IntegrationsScreen = lazyPage(() => import('./screens/IntegrationsScreen')
 const ExecutiveNotesScreen = lazyPage(() => import('./screens/ExecutiveNotesScreen'));
 const WorkOrdersScreen = lazyPage(() => import('./screens/WorkOrdersScreen'));
 const ExpensesScreen = lazyPage(() => import('./screens/ExpensesScreen'));
+const TrainingScreen = lazyPage(() => import('./screens/training/TrainingScreen'));
+const TrainingEditor = lazyPage(() => import('./screens/editor/TrainingEditor'));
 const HubEditorScreen = lazyPage(() => import('./screens/editor/HubEditorScreen'));
 const RestaurantsEditor = lazyPage(() => import('./screens/editor/RestaurantsEditor'));
 const EditorHistoryScreen = lazyPage(() => import('./screens/editor/HistoryScreen'));
@@ -128,6 +130,24 @@ const CalendarEditor = PartC('CalendarEditor');
 const JobsEditor = PartC('JobsEditor');
 const GuideEditor = PartC('GuideEditor');
 const PocEditor = lazyPage(() => import('./screens/editor/SimpleEditors').then((m) => ({ default: m.PocEditor })));
+
+function TraineeApp() {
+  const { logout, user } = useAuth();
+  return (
+    <HubConfigProvider>
+      <div style={{ minHeight: '100vh', background: 'var(--bg-wash)', paddingTop: 'env(safe-area-inset-top)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px max(18px, 4vw)', maxWidth: 1180 }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700 }}>
+            <span style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--ink)', color: 'var(--ink-text)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800 }}>CIG</span>
+            {user?.name}
+          </span>
+          <button onClick={logout} style={{ padding: '8px 14px', borderRadius: 999, border: '1px solid rgba(var(--ink-rgb), 0.1)', background: 'rgba(var(--paper-rgb), 0.6)', color: 'var(--text-primary)', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>Sign out</button>
+        </div>
+        <Suspense fallback={null}><TrainingScreen standalone /></Suspense>
+      </div>
+    </HubConfigProvider>
+  );
+}
 
 function Gate() {
   const { user, loading } = useAuth();
@@ -148,6 +168,10 @@ function Gate() {
       </Routes>
     );
   }
+
+  // A trainee (Dec 2026) sees Training and nothing else: no menus, none of
+  // the Hub's data loaded.
+  if (user.job === 'Trainee') return <TraineeApp />;
 
   return (
     <Providers>
@@ -180,6 +204,8 @@ function Gate() {
         {/* Emails sent before 8 October link here. */}
         <Route path="/admin/pending-requests" element={<Navigate to="/access-requests" replace />} />
         <Route path="/admin/email-preview" element={<EmailPreviewScreen />} />
+        <Route path="/training" element={<TrainingScreen />} />
+        <Route path="/admin/editor/training" element={<TrainingEditor />} />
         <Route path="/admin/editor" element={<HubEditorScreen />} />
         <Route path="/admin/editor/restaurants" element={<RestaurantsEditor />} />
         <Route path="/admin/editor/history" element={<EditorHistoryScreen />} />

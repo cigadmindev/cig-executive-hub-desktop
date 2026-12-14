@@ -27,7 +27,7 @@ export function useDraft(current) {
 
 // The page around an editor: back to Hub Editor, title, Save top right.
 // saves: [{ path, value, before }] - written together, one History line.
-export function EditorShell({ area, title, subtitle, dirty, makeSaves, summary, onDiscard, resetPaths, children }) {
+export function EditorShell({ area, title, subtitle, dirty, makeSaves, summary, onDiscard, resetPaths, children, alsoSave }) {
   const { user } = useAuth();
   const { saveField, docs } = useHubConfig();
   const { dialogNode, confirm, notify } = useDialog();
@@ -48,6 +48,8 @@ export function EditorShell({ area, title, subtitle, dirty, makeSaves, summary, 
     try {
       // Firestore can't store 'undefined'; a round trip through JSON drops it.
       for (const s of makeSaves()) await saveField(area, s.path, s.value == null ? null : JSON.parse(JSON.stringify(s.value)), typeof summary === 'function' ? summary(s) : summary, get(s.path) ?? null);
+      // Anything kept outside hubConfig (Training's quiz questions).
+      if (alsoSave) await alsoSave();
     } catch (e) { notify('That didn’t save', plainError(e)); }
     setSaving(false);
   };

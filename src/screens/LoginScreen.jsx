@@ -32,8 +32,11 @@ export default function LoginScreen() {
         <form onSubmit={handleSubmit} style={{ width: '100%' }}>
           <input
             style={styles.input}
-            type="email"
-            placeholder="Email"
+            type="text"
+            autoCapitalize="none"
+            autoCorrect="off"
+            inputMode="email"
+            placeholder="Email (or trainee username)"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoFocus

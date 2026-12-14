@@ -32,6 +32,7 @@ const GROUPS = [
     { key: 'calendar', icon: 'calendar', title: 'Calendar', sub: 'Short restaurant names and colours', to: '/admin/editor/calendar' },
     { key: 'jobtitles', icon: 'person', title: 'Job titles', sub: 'Add a title that works like an existing job', to: '/admin/editor/jobs' },
     { key: 'jobs', icon: 'lock', title: 'Who sees what', sub: 'What each job can see and do (Manage Logins)', to: '/admin/users', here: true },
+    { key: 'training', icon: 'clipboard', title: 'Training', sub: 'Taste days, videos and quizzes; open or lock it', to: '/admin/editor/training' },
     { key: 'guide', icon: 'sparkles', title: 'Hub Guide', sub: 'Your own questions and answers', to: '/admin/editor/guide' },
     { key: 'repair', icon: 'wrench', title: 'Under repair', sub: 'Switch a page off for a while (Manage Logins tab)', to: '/admin/users', here: true },
   ] },

@@ -7,6 +7,21 @@ service firebase.storage {
       return request.auth != null
         && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('active', true) != false;
     }
+    // Taste training videos (Dec 2026): uploaded by admins, played only
+    // through a short-lived link from trainingVideoUrl, which checks who's
+    // asking. Certificates are written by the server.
+    match /training/taste/{fileName} {
+      allow read: if false;
+      allow create, update: if live()
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        && request.resource.size < 2 * 1024 * 1024 * 1024
+        && request.resource.contentType.matches('video/.*');
+      allow delete: if live()
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    match /training/certificates/{fileName} {
+      allow read, write: if false;
+    }
     match /privacy-policy.html {
       allow read: if true;
       allow write: if false;

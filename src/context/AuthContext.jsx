@@ -138,7 +138,9 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     try {
-      const cred = await signInWithEmailAndPassword(auth, email, password);
+      // Trainees sign in with the username their manager made (Dec 2026).
+      const address = /@/.test(email) ? email : email.toLowerCase() + '@trainee.cigconcepts.com';
+      const cred = await signInWithEmailAndPassword(auth, address, password);
       const profile = await fetchProfile(cred.user.uid, cred.user.email ?? '');
       if (!profile) return 'no-profile';
       if (!profile.active) {

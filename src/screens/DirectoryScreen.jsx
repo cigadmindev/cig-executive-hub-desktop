@@ -12,6 +12,8 @@ import { useDialog } from '../hooks/useDialog';
 import Icon from '../components/Icon';
 import PageHeader from '../components/PageHeader';
 import { nike } from '../theme/nike';
+import { useHubConfig } from '../context/HubConfigContext';
+import { TRAINING_MANAGER_JOBS } from '../data/training';
 
 // Everything that used to be scattered loose in the sidebar now lives
 // here as one consolidated list, matching mobile's Directory tab exactly
@@ -19,7 +21,8 @@ import { nike } from '../theme/nike';
 export default function DirectoryScreen() {
   const { dialogNode, notify } = useDialog();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, hasBrandAccess } = useAuth();
+  const trainingOpen = useHubConfig().docs.training?.open === true;
   const { requests: accessRequests } = useAccessRequests();
   const { hasUnseenTimeOff } = useViewTracking();
   const { weeklyAvailability, getWeekStart } = useAvailability();
@@ -36,7 +39,7 @@ export default function DirectoryScreen() {
   const GROUPS = [
     { label: 'Day to day', keys: ['catering', 'availability', 'expenses', 'waresInventory'] },
     { label: 'Requests', keys: ['integrationRequests', 'deviceRequests', 'workOrders'] },
-    { label: 'Reference', keys: ['hr', 'emergency', 'preOpeningDocs'] },
+    { label: 'Reference', keys: ['training', 'hr', 'emergency', 'preOpeningDocs'] },
     { label: 'Executive', keys: ['executiveNotes', 'announcement', 'pendingRequests'] },
   ];
 
@@ -135,6 +138,10 @@ export default function DirectoryScreen() {
             onClick: () => navigate('/announcements/new'),
           },
         ]
+      : []),
+    // Taste training (Dec 2026): admins only until it's opened in the Hub Editor.
+    ...(user?.role === 'admin' || (trainingOpen && (hasBrandAccess(user, 'taste') || TRAINING_MANAGER_JOBS.includes(user?.job)))
+      ? [{ key: 'training', icon: 'sparkles', title: 'Training', subtitle: trainingOpen ? 'Taste back-of-house: videos, quizzes, trainees' : 'Taste back-of-house · admins only for now', onClick: () => navigate('/training') }]
       : []),
     // Admins decide access requests (5 Oct) - executives no longer do.
     ...(user?.role === 'admin'
