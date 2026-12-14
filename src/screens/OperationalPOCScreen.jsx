@@ -358,7 +358,7 @@ const styles = {
   fieldLabel: { display: 'block', fontSize: 12, fontWeight: 700, letterSpacing: 0, textTransform: 'none', color: 'var(--text-tertiary)', marginBottom: 4 },
   assignSelect: { width: '100%', height: 40, borderRadius: 8, border: '1px solid var(--border-strong)', background: 'var(--bg-inset)', color: 'var(--text-primary)', padding: '0 10px', fontFamily: 'inherit', fontSize: 13 },
   assignedNote: { fontSize: 12, color: 'var(--text-secondary)', margin: '0 0 10px' },
-  ghostAction: { background: 'none', border: '1px solid var(--border)', color: 'var(--text-primary)', borderRadius: 999, padding: '10px 14px', fontWeight: 600, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit', minHeight: 40 },
+  ghostAction: { background: 'rgba(var(--paper-rgb), 0.6)', border: '1px solid rgba(var(--ink-rgb), 0.1)', color: 'var(--text-primary)', borderRadius: 999, padding: '10px 14px', fontWeight: 600, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit', minHeight: 40 },
   bulkBackdrop: { ...modalBackdrop },
   bulkCard: { ...modalSurface, padding: 22, width: 'min(460px, 100%)' },
   tickList: { maxHeight: 260, overflowY: 'auto', marginBottom: 12, display: 'flex', flexDirection: 'column' },

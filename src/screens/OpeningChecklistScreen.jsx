@@ -1402,7 +1402,7 @@ const styles = {
   phaseBlurb: { margin: 0, padding: '8px 14px 4px', fontSize: 12, color: 'var(--text-tertiary)', lineHeight: 1.5 },
   holdingPill: { fontSize: 10.5, fontWeight: 700, color: 'var(--danger)', whiteSpace: 'nowrap' },
   // Operating Checklist (18 Oct 2026).
-  markOpenButton: { display: 'inline-flex', alignItems: 'center', height: 40, padding: '0 16px', borderRadius: 999, background: 'rgba(31,138,76,0.1)', border: '1px solid rgba(31,138,76,0.25)', color: 'var(--success)', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', textTransform: 'none', fontFamily: 'inherit' },
+  markOpenButton: { display: 'inline-flex', alignItems: 'center', height: 40, padding: '0 16px', borderRadius: 999, background: 'rgba(var(--paper-rgb), 0.6)', border: '1px solid rgba(var(--ink-rgb), 0.1)', color: 'var(--text-primary)', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', textTransform: 'none', fontFamily: 'inherit' },
   markOpenLabel: { fontSize: 13, fontWeight: 600, letterSpacing: 0, textTransform: 'none', color: 'var(--text-tertiary)', margin: '4px 0 6px' },
   openBadge: { width: 92, height: 92, borderRadius: '50%', border: '3px solid var(--success)', background: 'rgba(95,163,119,0.1)', color: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17, fontWeight: 800, letterSpacing: 1.5, flexShrink: 0 },
   openBadgeSmall: { width: 64, height: 64, fontSize: 13, letterSpacing: 1 },
