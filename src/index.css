@@ -950,7 +950,7 @@ textarea:focus {
 html.lens [style*="var(--bg-card)"]:not(input):not(select):not(textarea),
 html.lens [style*="var(--bg-sidebar)"],
 html.lens [data-liquid] {
-  backdrop-filter: blur(12px) saturate(185%) brightness(1.05);
+  backdrop-filter: blur(10px) saturate(185%) brightness(1.05);
 }
 html.lens [style*="var(--bg-card)"] [style*="var(--bg-card)"],
 html.lens [style*="var(--bg-sidebar)"] [style*="var(--bg-card)"] {
@@ -1038,8 +1038,8 @@ html [data-flyout][style*="var(--bg-sidebar)"] {
    doesn't make the page redraw while it moves. */
 html [style*="var(--bg-card)"]:not(input):not(select):not(textarea),
 html [style*="var(--bg-sidebar)"] {
-  -webkit-backdrop-filter: blur(12px) saturate(185%) brightness(1.05);
-  backdrop-filter: blur(12px) saturate(185%) brightness(1.05);
+  -webkit-backdrop-filter: blur(10px) saturate(185%) brightness(1.05);
+  backdrop-filter: blur(10px) saturate(185%) brightness(1.05);
 }
 html [style*="var(--bg-card)"] [style*="var(--bg-card)"],
 html [style*="var(--bg-sidebar)"] [style*="var(--bg-card)"] {

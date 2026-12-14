@@ -538,6 +538,9 @@ function limitAnswer(raw, s, ctx, memory, last) {
       const p = pg ? { text: pg.a, go: pg.to ? { to: pg.to, label: pg.label } : (ctx.here?.loc ? { to: locPath(ctx.here.loc, '/opening-checklist'), label: 'Opening checklist' } : null) } : pageAnswer(s.replace(/\bcan you\b|\bplease\b|\bfor me\b/g, ' '), ctx, memory);
       if (pg && !p.go) { out.text += ' ' + pg.a; return { ...out, chips: [] }; }
       if (p?.go) { out.go = p.go; out.text += ` ${p.text}`; }
+      // Dec 2026: a how-to with no single page to send them to (it depends
+      // on the location) is still the answer.
+      else if (p?.text) { out.text = `I can't do it for you, but here's how: ${p.text}`; out.mood = undefined; }
       else out.text = "I can't change anything in the Hub, I only look things up. Tell me what you're trying to do and I'll point you to the right page.";
     }
     if (!out.go) out.chips = ['What can you do?', "What can't you do?"];
