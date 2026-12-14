@@ -3,36 +3,37 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import Icon from '../components/Icon';
 import { tapFeel } from '../native/feel';
 
-// The phone bottom bar (Nov 2026, approved mockup "Hub iPhone App: First
-// Look"). A glass pill with a dip cut out of its top. The selected tab rises
-// into a glass ball that sits in the dip; tap another tab and the ball and
-// the dip slide over together, the icon swaps with a soft blur, and the
-// tab's name shows underneath in the accent colour.
+// The phone bottom bar (Dec 2026, Round 1): the same bar as the TestFlight
+// iPhone app (ExecutiveHubMobile/src/components/BottomBar.tsx), which Brenner
+// picked over the ball-and-notch version. A frosted bar with a smooth dip in
+// its top edge; the page you're on sits in a raised glass circle over the
+// dip, with its name on the bar just under it. Tap another tab and the circle
+// and the dip glide over together (300 ms), the icon you left sinks back into
+// the bar and the new one rises into the circle. Red dots stay on the icons.
 //
-// Built from plain CSS so it works the same in Safari, Chrome and the
-// iPhone app: the dip is a mask (which browsers animate smoothly), the lit
-// edge around the dip is a ring that slides with it, and the shadow is a
-// separate blurred layer so it never fights the glass.
+// The glide is drawn frame by frame (requestAnimationFrame), not with a CSS
+// transition, so the dip's curve moves smoothly in Safari, Chrome and the
+// iPhone app alike.
 
-const SIDE_MARGIN = 16;
-const BAR_H = 66;
-const CORNER = 33;
-const INSET = 39;      // tabs sit in from the rounded ends, so the dip never runs into them
-const BALL = 58;       // the glass ball
-const BALL_Y = 5;      // ball centre, measured down from the bar's top edge
-const DIP_R = 35;      // the dip shares the ball's centre: an even 6px gap all round
+const SIDE_MARGIN = 18;
+const BAR_H = 62;
+const CORNER = 22;
+const DIP_R = 31;   // half-width of the dip
+const DIP_S = 6;    // its soft shoulders
+const DIP_D = 33;   // how deep it goes
+const CIRCLE = 54;
+const GLIDE_MS = 300;
 
 const TABS = [
-  { key: 'calendar', icon: 'calendar', label: 'Calendar', to: '/calendar', size: 24 },
+  { key: 'calendar', icon: 'calendar', label: 'Calendar', to: '/calendar', size: 23 },
   { key: 'messages', icon: 'message', label: 'Messages', to: '/messages', size: 22 },
-  { key: 'home', icon: 'home', label: 'Home', to: '/', size: 24 },
-  { key: 'directory', icon: 'grid', label: 'Directory', to: '/directory', size: 23 },
-  { key: 'profile', icon: 'person', label: 'Profile', to: '/profile', size: 25 },
+  { key: 'home', icon: 'home', label: 'Home', to: '/', size: 23 },
+  { key: 'directory', icon: 'grid', label: 'Directory', to: '/directory', size: 22 },
+  { key: 'profile', icon: 'person', label: 'Profile', to: '/profile', size: 24 },
 ];
 
-// Which URLs light up which tab. Mirrors the old iPhone app's groups.
+// Which URLs light up which tab. Mirrors the iPhone app's groups.
 const ROUTE_GROUPS = {
-  // Everything under /brand is reached from Home, so it stays under Home.
   home: ['/brand'],
   calendar: ['/calendar'],
   messages: ['/messages'],
@@ -50,12 +51,46 @@ function activeKey(pathname) {
   return 'home';
 }
 
+// Where each of the five sits across the bar (a little in from the ends, so
+// the dip never runs into the rounded corners).
+function slotX(i, w) {
+  const pad = 30 * (w / 354);
+  return pad + ((w - pad * 2) * (i + 0.5)) / TABS.length;
+}
+
+// The bar's outline with the dip centred at cx.
+function barPath(cx, w) {
+  const a = cx - DIP_R - DIP_S;
+  const b = cx + DIP_R + DIP_S;
+  const H = BAR_H;
+  const C = CORNER;
+  return (
+    `M ${C} 0 H ${a} ` +
+    `C ${cx - DIP_R + 2} 0 ${cx - DIP_R} ${DIP_D} ${cx} ${DIP_D} ` +
+    `C ${cx + DIP_R} ${DIP_D} ${cx + DIP_R - 2} 0 ${b} 0 ` +
+    `H ${w - C} A ${C} ${C} 0 0 1 ${w} ${C} V ${H - C} A ${C} ${C} 0 0 1 ${w - C} ${H} ` +
+    `H ${C} A ${C} ${C} 0 0 1 0 ${H - C} V ${C} A ${C} ${C} 0 0 1 ${C} 0 Z`
+  );
+}
+
+// The iPhone app's Glide curve: cubic-bezier(0.25, 1, 0.5, 1).
+function glide(t) {
+  const x1 = 0.25, y1 = 1, x2 = 0.5, y2 = 1;
+  let lo = 0, hi = 1, u = t;
+  for (let i = 0; i < 20; i++) {
+    u = (lo + hi) / 2;
+    const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u;
+    if (x < t) lo = u; else hi = u;
+  }
+  return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+}
+
 export default function BottomBar({ messagesBadge, calendarBadge, profileBadge, directoryBadge, homeBadge }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const badges = { calendar: calendarBadge, messages: messagesBadge, home: homeBadge, directory: directoryBadge, profile: profileBadge };
 
-  // Tab positions depend on the bar's real width (phones differ).
+  // The bar's real width (phones differ).
   const barRef = useRef(null);
   const [w, setW] = useState(0);
   useEffect(() => {
@@ -74,74 +109,100 @@ export default function BottomBar({ messagesBadge, calendarBadge, profileBadge, 
 
   const current = activeKey(pathname);
   const index = TABS.findIndex((t) => t.key === current);
-  const slot = w ? (w - INSET * 2) / TABS.length : 0;
-  const cx = INSET + slot * (index + 0.5);
+  const target = w ? slotX(index, w) : 0;
+
+  // x: where the circle and dip are right now, gliding towards target.
+  const [x, setX] = useState(target);
+  const xRef = useRef(target);
+  const lastW = useRef(0);
+  useEffect(() => {
+    if (!w) return undefined;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // First measure, or the phone turned: jump, don't glide.
+    if (!lastW.current || lastW.current !== w || reduce) {
+      lastW.current = w;
+      xRef.current = target;
+      setX(target);
+      return undefined;
+    }
+    const from = xRef.current;
+    if (Math.abs(from - target) < 0.5) return undefined;
+    const start = performance.now();
+    let raf = 0;
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / GLIDE_MS);
+      const v = from + (target - from) * glide(t);
+      xRef.current = v;
+      setX(v);
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, w]);
 
   const go = (tab) => {
-    if (tab.key !== current) tapFeel();
+    tapFeel();
+    if (tab.key === current && pathname === tab.to) return;
     navigate(tab.to);
   };
+
+  const slot = w ? (w - 60 * (w / 354)) / TABS.length : 0;
 
   return (
     <nav className="hub-bottom-bar" style={styles.wrap} aria-label="Main">
       <div ref={barRef} style={styles.bar}>
-        {w > 0 ? (
+        {w ? (
           <>
-            {/* Shadow: a soft blurred copy under the bar. */}
-            <div style={styles.shadowWrap} aria-hidden="true">
-              <div className="hub-bar-dip" style={{ ...styles.shadow, WebkitMaskPosition: `${cx - 50}px 0px, 0px 0px`, maskPosition: `${cx - 50}px 0px, 0px 0px` }} />
-            </div>
-            {/* The glass itself, with the dip cut out. */}
-            <div
-              className="hub-bar-dip hub-bar-glass"
-              aria-hidden="true"
-              style={{ ...styles.glass, WebkitMaskPosition: `${cx - 50}px 0px, 0px 0px`, maskPosition: `${cx - 50}px 0px, 0px 0px` }}
-            />
-            {/* The lit edge around the dip, sliding with it. */}
-            <div className="hub-bar-slide" style={{ ...styles.dipEdgeClip, left: cx - DIP_R - 1 }} aria-hidden="true">
-              <div style={styles.dipEdge} />
-            </div>
-          </>
-        ) : null}
+            {/* Frost under the bar, below the dip. */}
+            <div className="hub-bar-frost" style={styles.frost} aria-hidden="true" />
+            <svg width={w} height={BAR_H} style={styles.svg} aria-hidden="true">
+              <defs>
+                <linearGradient id="hubBarFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" style={{ stopColor: 'var(--tf-bar-top)' }} />
+                  <stop offset="1" style={{ stopColor: 'var(--tf-bar-bottom)' }} />
+                </linearGradient>
+              </defs>
+              <path d={barPath(x, w)} fill="url(#hubBarFill)" style={{ stroke: 'var(--tf-bar-edge)' }} strokeWidth={1.2} />
+            </svg>
 
-        {w > 0 ? TABS.map((t, i) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => go(t)}
-            aria-label={t.label}
-            aria-current={t.key === current ? 'page' : undefined}
-            style={{ ...styles.tab, left: INSET + slot * i, width: slot }}
-          >
-            <span className="hub-bar-swap" style={{ ...styles.tabIcon, opacity: t.key === current ? 0 : 1 }}>
-              <Icon name={t.icon} size={t.size} />
-              {badges[t.key] ? <span style={styles.badgeDot} /> : null}
-            </span>
-          </button>
-        )) : null}
-
-        {w > 0 ? (
-          <>
-            {/* The glass ball holding the selected tab's icon. */}
-            <div className="hub-bar-slide hub-bar-ball" style={{ ...styles.ball, left: cx - BALL / 2 }} aria-hidden="true">
-              {TABS.map((t) => (
-                <span
-                  key={t.key}
-                  className="hub-bar-swap"
-                  style={{
-                    ...styles.ballIcon,
-                    opacity: t.key === current ? 1 : 0,
-                    filter: t.key === current ? 'none' : 'blur(6px)',
-                  }}
-                >
-                  <span style={styles.tabIcon}>
-                    <Icon name={t.icon} size={t.size} filled />
-                    {badges[t.key] ? <span style={styles.badgeDot} /> : null}
+            {/* The plain icons in the bar: each fades out as the circle passes over it. */}
+            {TABS.map((t, i) => {
+              const at = slotX(i, w);
+              const d = Math.abs(x - at);
+              const k = Math.max(0, Math.min(1, (d - 6) / 28));
+              return (
+                <span key={t.key} style={{ ...styles.barIcon, left: at - 20, opacity: k, transform: `translateY(${-3 * (1 - Math.min(1, d / 34))}px)` }} aria-hidden="true">
+                  <span style={{ position: 'relative', display: 'flex' }}>
+                    <Icon name={t.icon} size={t.size} color="var(--text-tertiary)" />
+                    {badges[t.key] ? <span style={styles.dot} /> : null}
                   </span>
                 </span>
-              ))}
+              );
+            })}
+
+            {/* The raised glass circle with this page's icon. */}
+            <div className="hub-bar-circle" style={{ ...styles.circle, transform: `translateX(${x - CIRCLE / 2}px)` }} aria-hidden="true">
+              <span key={current} className="hub-bar-rise" style={{ position: 'relative', display: 'flex' }}>
+                <Icon name={TABS[index].icon} size={TABS[index].size + 1} color="var(--text-primary)" filled />
+                {badges[current] ? <span style={styles.dot} /> : null}
+              </span>
             </div>
-            <span className="hub-bar-slide" style={{ ...styles.label, left: cx - 45 }}>{TABS[index].label}</span>
+
+            {/* Where you are: on the bar, just under the circle. */}
+            <span key={'l' + current} className="hub-bar-rise" style={{ ...styles.label, transform: `translateX(${x - 50}px)` }}>{TABS[index].label}</span>
+
+            {/* Tap targets: one per slot, the full height of the bar and circle. */}
+            {TABS.map((t, i) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-label={t.label}
+                aria-selected={t.key === current}
+                onClick={() => go(t)}
+                style={{ ...styles.tap, width: slot, left: slotX(i, w) - slot / 2 }}
+              />
+            ))}
           </>
         ) : null}
       </div>
@@ -150,86 +211,18 @@ export default function BottomBar({ messagesBadge, calendarBadge, profileBadge, 
 }
 
 const styles = {
-  wrap: {
-    position: 'fixed',
-    left: SIDE_MARGIN,
-    right: SIDE_MARGIN,
-    bottom: 'calc(22px + env(safe-area-inset-bottom, 0px))',
-    zIndex: 50,
-    pointerEvents: 'none',
+  wrap: { position: 'fixed', left: SIDE_MARGIN, right: SIDE_MARGIN, bottom: 'calc(24px + env(safe-area-inset-bottom, 0px) * 0.5)', zIndex: 200 },
+  bar: { position: 'relative', height: BAR_H },
+  frost: { position: 'absolute', left: 0, right: 0, top: DIP_D * 0.55, bottom: 0, borderRadius: CORNER, WebkitBackdropFilter: 'blur(20px) saturate(180%)', backdropFilter: 'blur(20px) saturate(180%)' },
+  svg: { position: 'absolute', inset: 0, overflow: 'visible', filter: 'drop-shadow(0 8px 12px var(--tf-bar-shadow))' },
+  barIcon: { position: 'absolute', top: 0, height: BAR_H, width: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingTop: 6, boxSizing: 'border-box', pointerEvents: 'none' },
+  circle: {
+    position: 'absolute', top: -CIRCLE / 2, left: 0, width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, boxSizing: 'border-box',
+    border: '1.3px solid var(--tf-bar-edge)', background: 'var(--tf-bar-top)',
+    WebkitBackdropFilter: 'blur(20px) saturate(180%)', backdropFilter: 'blur(20px) saturate(180%)',
+    boxShadow: '0 6px 12px var(--tf-circle-shadow)', display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none',
   },
-  bar: { position: 'relative', height: BAR_H, pointerEvents: 'auto' },
-  shadowWrap: { position: 'absolute', inset: 0, transform: 'translateY(8px)', filter: 'blur(10px)', opacity: 'var(--bar-shadow-o, 0.9)' },
-  shadow: { position: 'absolute', inset: 0, borderRadius: CORNER, background: 'var(--bar-shadow)' },
-  glass: {
-    position: 'absolute',
-    inset: 0,
-    borderRadius: CORNER,
-    background: 'var(--bar-fill)',
-    boxShadow: 'inset 0 1px 0 var(--bar-hl), inset 0 -1px 0 var(--bar-low)',
-  },
-  dipEdgeClip: { position: 'absolute', top: 0, width: DIP_R * 2 + 2, height: BAR_H, overflow: 'hidden', pointerEvents: 'none' },
-  dipEdge: {
-    position: 'absolute',
-    left: 0,
-    top: BALL_Y - DIP_R - 1,
-    width: DIP_R * 2 + 2,
-    height: DIP_R * 2 + 2,
-    borderRadius: '50%',
-    boxSizing: 'border-box',
-    border: '1.2px solid var(--bar-dip-edge)',
-  },
-  tab: {
-    position: 'absolute',
-    top: 0,
-    height: BAR_H,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    background: 'none',
-    border: 'none',
-    padding: 0,
-    cursor: 'pointer',
-    color: 'var(--text-secondary)',
-    WebkitTapHighlightColor: 'transparent',
-  },
-  tabIcon: { position: 'relative', display: 'flex' },
-  ball: {
-    position: 'absolute',
-    top: BALL_Y - BALL / 2,
-    width: BALL,
-    height: BALL,
-    borderRadius: '50%',
-    background: 'var(--ball-fill)',
-    boxShadow: 'var(--ball-shadow)',
-    color: 'var(--neon)',
-    pointerEvents: 'none',
-  },
-  ballIcon: {
-    position: 'absolute',
-    inset: 0,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  label: {
-    position: 'absolute',
-    top: 44,
-    width: 90,
-    textAlign: 'center',
-    fontSize: 11.5,
-    fontWeight: 700,
-    color: 'var(--neon)',
-    pointerEvents: 'none',
-    whiteSpace: 'nowrap',
-  },
-  badgeDot: {
-    position: 'absolute',
-    top: -3,
-    right: -4,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    background: 'var(--danger)',
-  },
+  label: { position: 'absolute', top: CIRCLE / 2 + 9, left: 0, width: 100, textAlign: 'center', fontSize: 11, fontWeight: 700, color: 'var(--neon)', pointerEvents: 'none' },
+  dot: { position: 'absolute', top: -3, right: -6, width: 9, height: 9, borderRadius: 5, background: '#E8524B' },
+  tap: { position: 'absolute', top: -CIRCLE / 2, height: BAR_H + CIRCLE / 2, border: 0, padding: 0, background: 'none', cursor: 'pointer', WebkitTapHighlightColor: 'transparent' },
 };

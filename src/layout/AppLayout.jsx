@@ -18,6 +18,8 @@ import { brands } from '../data/mockData';
 import Icon from '../components/Icon';
 import BottomBar from './BottomBar';
 import HubGuide from '../guide/HubGuide';
+import GuideOrbButton from '../guide/GuideOrbButton';
+import { chromeTip } from '../native/chromeTip';
 import { useIsNarrow } from '../hooks/useIsNarrow';
 import { PageWidthContext, useMeasuredWidth, useSlimSidebar } from '../hooks/usePageWidth';
 import { useHomeSummary } from '../hooks/useHomeSummary';
@@ -31,6 +33,8 @@ import { brandColors } from '../theme/colors';
 export default function AppLayout({ children }) {
   const isNarrow = useIsNarrow();
   const slim = useSlimSidebar();
+  // Signed in: a quick tip if this browser isn't Chrome (Dec 2026).
+  useEffect(() => { chromeTip(); }, []);
   // Half-screen windows (Nov 2026): the sidebar is a slim strip of icons and
   // restaurant dots, and slides out in full when you point at it or click it.
   // One strip that widens in place: its icons never move, the names fade in
@@ -170,7 +174,7 @@ export default function AppLayout({ children }) {
   );
 
   const fullSidebar = (
-      <div style={styles.sidebar}>
+      <div style={styles.sidebar} data-hub-sidebar="">
         <div style={styles.dragArea} />
 
         <div style={styles.brandRow}>
@@ -183,6 +187,11 @@ export default function AppLayout({ children }) {
           {navItem('/messages', 'message', 'Messages', unreadCount > 0)}
           {navItem('/calendar', 'calendar', 'Master Calendar', anyCalendarUnseen)}
           {navItem('/directory', 'grid', 'Directory', directoryNeedsAttention)}
+          {/* The Hub Guide lives here on a computer (Dec 2026). */}
+          <GuideOrbButton size={24} style={styles.guideRow}>
+            <span style={{ flex: 1, textAlign: 'left' }}>Hub Guide</span>
+            <span style={styles.kbd}>⌘K</span>
+          </GuideOrbButton>
 
           <SidebarRestaurants
             user={user}
@@ -223,6 +232,7 @@ export default function AppLayout({ children }) {
       ) : null}
       {slim ? (
         <div
+          data-hub-sidebar=""
           style={styles.railWrap}
           onMouseEnter={() => setFlyout(true, 70)}
           onMouseLeave={() => setFlyout(false, 140)}
@@ -292,6 +302,9 @@ function SlimRail({ open, onOpen, user, hasBrandAccess, byBrand, worksChecklist,
       {row('/messages', 'message', 'Messages', dots.messages)}
       {row('/calendar', 'calendar', 'Master Calendar', dots.calendar)}
       {row('/directory', 'grid', 'Directory', dots.directory)}
+      <GuideOrbButton size={28} style={{ ...styles.railRow, background: 'none', border: 'none', cursor: 'pointer', padding: '0 0 0 7px', fontFamily: 'inherit', gap: 0 }}>
+        <span style={{ ...styles.railLabel, ...(open ? styles.railLabelOn : {}), marginLeft: 11, textAlign: 'left' }}>Hub Guide</span>
+      </GuideOrbButton>
       {mine.length ? <div style={styles.railSep} /> : null}
       <div style={styles.railBrands}>
         {mine.map((b) => {
@@ -524,5 +537,11 @@ const styles = {
   userName: { fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   userRole: { fontSize: 12, color: 'var(--text-tertiary)' },
   // The page scrolls inside its own area, on the wash.
-  content: { flex: 1, overflow: 'auto', background: 'var(--bg-window)', borderRadius: 26, minWidth: 0 },
+  // --guide-push: the Hub Guide's room when it's open beside the sidebar.
+  content: { flex: 1, overflow: 'auto', background: 'var(--bg-window)', borderRadius: 26, minWidth: 0, marginLeft: 'var(--guide-push, 0px)', transition: 'margin-left 0.5s cubic-bezier(0.2, 0.9, 0.2, 1)' },
+  guideRow: {
+    display: 'flex', alignItems: 'center', gap: 7, width: '100%', padding: '7px 12px 7px 9px', marginTop: 2, borderRadius: 13,
+    border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 15, fontWeight: 600, color: 'var(--text-secondary)',
+  },
+  kbd: { fontSize: 11, fontWeight: 700, color: 'var(--text-tertiary)', border: '1px solid var(--border)', borderRadius: 6, padding: '1px 5px' },
 };

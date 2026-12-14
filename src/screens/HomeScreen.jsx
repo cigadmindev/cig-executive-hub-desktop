@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { usePageWidth } from '../hooks/usePageWidth';
 import { useIsNarrow } from '../hooks/useIsNarrow';
 import { NotificationsBell } from '../components/NotificationsPanel';
-import Orb from '../guide/Orb';
+import GuideOrbButton from '../guide/GuideOrbButton';
 import { useNavigate , Link } from 'react-router-dom';
 import { MySpaceCard } from './MySpaceScreen';
 import RequestPill from '../components/RequestPill';
@@ -243,9 +243,7 @@ export default function HomeScreen() {
           <p style={styles.date}>{today}</p>
           {isNarrow ? (
             <div style={styles.headActions}>
-              <button type="button" className="hub-round" style={styles.guideRound} onClick={() => window.dispatchEvent(new Event('hub:guide-open'))} aria-label="Ask the Hub">
-                <Orb size={30} />
-              </button>
+              <GuideOrbButton size={44} />
               <NotificationsBell round onClick={() => window.dispatchEvent(new Event('hub:notifications-open'))} />
               {newButton}
             </div>

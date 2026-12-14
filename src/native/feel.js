@@ -12,3 +12,12 @@ export function tapFeel() {
     // Feel is a nicety; never let it break a tap.
   }
 }
+
+// A firmer tap for the moments that matter: Submit, Approve, Save.
+export function firmFeel() {
+  try {
+    if (haptics) haptics.Haptics.impact({ style: haptics.ImpactStyle.Medium });
+  } catch {
+    // Same as above.
+  }
+}

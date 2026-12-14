@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { pageHeader, pageAction, backLink } from '../theme/pageHeader';
 import { useIsNarrow } from '../hooks/useIsNarrow';
+import GuideOrbButton from '../guide/GuideOrbButton';
 
 // The one way every page opens (V1, 8 Oct 2026):
 //   ‹ back link
@@ -23,7 +24,9 @@ export default function PageHeader({ back, title, subtitle, extras, actionLabel,
       {actionLabel}
     </button>
   ) : null;
-  const right = extrasBelow ? action : extras || action ? <>{extras}{action}</> : null;
+  // On a phone the Hub Guide's orb sits in every page's header (Dec 2026).
+  const orb = isNarrow ? <GuideOrbButton size={40} /> : null;
+  const right = extrasBelow ? <>{orb}{action}</> : extras || action || orb ? <>{orb}{extras}{action}</> : null;
   return (
     <>
       {back ? (

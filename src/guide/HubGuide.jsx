@@ -24,7 +24,11 @@ import { useAccessRequests } from '../context/AccessRequestsContext';
 import { atLeast } from '../data/accessMatrix';
 import { useIsNarrow } from '../hooks/useIsNarrow';
 
-// The Hub Guide (Nov 2026): the glowing orb in the corner. Ask it anything
+// The Hub Guide (Nov 2026): the glowing orb. Since Dec 2026 (Round 1) it
+// lives in the sidebar on a computer and in the page header on a phone
+// (GuideOrbButton). On a computer the Guide opens as a panel beside the
+// sidebar, pushing the page over, and the orb flies into it; on a phone it
+// opens as a sheet from the bottom and the orb pops up at its top. Ask it anything
 // about the Hub and it answers in plain words, with buttons to the right
 // place. It reads only what this person's Hub has already loaded (or loads
 // it the same way the page would), so it never shows more than they could
@@ -147,15 +151,65 @@ function GuideInner() {
   // bottom bar steps aside while it's open.
   useEffect(() => {
     const openIt = () => setOpen(true);
+    const toggle = () => setOpen((o) => !o);
     window.addEventListener('hub:guide-open', openIt);
-    return () => window.removeEventListener('hub:guide-open', openIt);
+    window.addEventListener('hub:guide-toggle', toggle);
+    return () => { window.removeEventListener('hub:guide-open', openIt); window.removeEventListener('hub:guide-toggle', toggle); };
   }, []);
+
+  // Where the panel sits on a computer: right beside the sidebar.
+  const [dockLeft, setDockLeft] = useState(92);
+  const PANEL_W = 400;
+  // The orb's trip between its home (sidebar or header) and the panel.
+  const [flight, setFlight] = useState(null); // { x, y, s, to }
+  const [headOrbShown, setHeadOrbShown] = useState(false);
+  const firstRun = useRef(true);
   useEffect(() => {
     const root = document.documentElement;
-    if (open) root.setAttribute('data-guide-open', '');
-    else root.removeAttribute('data-guide-open');
-    return () => root.removeAttribute('data-guide-open');
-  }, [open]);
+    const home = [...document.querySelectorAll('[data-guide-orb]')].find((el) => el.offsetParent !== null);
+    const homeRect = home?.getBoundingClientRect();
+    const sidebar = document.querySelector('[data-hub-sidebar]');
+    const left = sidebar ? Math.round(sidebar.getBoundingClientRect().right) + 14 : 92;
+    if (open) {
+      root.setAttribute('data-guide-open', '');
+      root.setAttribute('data-guide-orb-away', '');
+      if (!isNarrow) {
+        setDockLeft(left);
+        root.style.setProperty('--guide-push', PANEL_W + 14 + 'px');
+      }
+    } else {
+      root.removeAttribute('data-guide-open');
+      root.style.setProperty('--guide-push', '0px');
+    }
+    if (firstRun.current) { firstRun.current = false; return undefined; }
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // On a phone, or with reduced motion, no trip: the orb shrinks away and
+    // pops up in the sheet (CSS), and comes back the same way.
+    if (isNarrow || reduce || !homeRect) {
+      setHeadOrbShown(open);
+      if (!open) root.removeAttribute('data-guide-orb-away');
+      return undefined;
+    }
+    const panelOrb = { x: left + 17, y: 29, s: 40 };
+    const homeOrb = { x: homeRect.left, y: homeRect.top, s: homeRect.width };
+    const from = open ? homeOrb : panelOrb;
+    const to = open ? panelOrb : homeOrb;
+    setHeadOrbShown(false);
+    setFlight({ ...from, to: null });
+    const t1 = requestAnimationFrame(() => requestAnimationFrame(() => setFlight({ ...from, to })));
+    const t2 = setTimeout(() => {
+      setFlight(null);
+      if (open) setHeadOrbShown(true);
+      else root.removeAttribute('data-guide-orb-away');
+    }, 640);
+    return () => { cancelAnimationFrame(t1); clearTimeout(t2); };
+  }, [open, isNarrow]);
+  useEffect(() => () => {
+    const root = document.documentElement;
+    root.removeAttribute('data-guide-open');
+    root.removeAttribute('data-guide-orb-away');
+    root.style.removeProperty('--guide-push');
+  }, []);
 
   // ⌘K / Ctrl+K, and Escape.
   useEffect(() => {
@@ -266,24 +320,21 @@ function GuideInner() {
     e.currentTarget.textContent = 'Copied';
   };
 
-  const pos = isNarrow ? { right: 14, bottom: 'calc(158px + env(safe-area-inset-bottom, 0px))' } : { right: 24, bottom: 24 };
-
+  const fly = flight ? (flight.to ?? flight) : null;
   return (
     <>
-      {open ? <div style={s.scrim} onClick={() => setOpen(false)} aria-hidden="true" /> : null}
-      {isNarrow ? null : <button
-        style={{ ...s.orbBtn, ...pos, ...(open ? s.orbBtnHidden : {}) }}
-        onClick={() => setOpen(true)}
-        onMouseEnter={() => setMood((m) => (m === 'idle' ? 'listen' : m))}
-        onMouseLeave={() => setMood((m) => (m === 'listen' ? 'idle' : m))}
-        aria-label="Ask the Hub (Command K)"
-        title="Ask the Hub  ⌘K"
-      >
-        <Orb mood={open ? 'idle' : mood} size={isNarrow ? 46 : 52} stir={!open} />
-      </button>}
+      {open && isNarrow ? <div style={s.scrim} onClick={() => setOpen(false)} aria-hidden="true" /> : null}
+      {fly ? (
+        <div
+          aria-hidden="true"
+          style={{ ...s.flyer, left: fly.x, top: fly.y, width: fly.s, height: fly.s, transition: flight.to ? s.flyer.transition : 'none' }}
+        >
+          <Orb mood="think" size={40} />
+        </div>
+      ) : null}
 
       <section
-        style={{ ...s.panel, ...(isNarrow ? s.panelNarrow : {}), ...(open ? s.panelOpen : isNarrow ? s.sheetShut : s.panelShut) }}
+        style={{ ...s.panel, ...(isNarrow ? s.panelNarrow : { left: dockLeft, width: PANEL_W }), ...(open ? s.panelOpen : isNarrow ? s.sheetShut : s.panelShut) }}
         aria-label="Hub Guide"
         data-guide-panel=""
         data-sheet={isNarrow ? '' : undefined}
@@ -292,13 +343,15 @@ function GuideInner() {
         {isNarrow ? (
           <button style={s.grabber} onClick={() => setOpen(false)} aria-label="Close the Guide"><span style={s.grabberBar} /></button>
         ) : null}
-        <div style={s.head}>
-          <Orb mood={mood} size={40} />
-          <div style={{ minWidth: 0 }}>
+        <div style={isNarrow ? s.headNarrow : s.head}>
+          <span className={isNarrow && open ? 'hub-guide-pop' : undefined} style={{ display: 'flex', opacity: headOrbShown || (isNarrow && open) ? 1 : 0, transition: 'opacity 0.15s ease' }}>
+            <Orb mood={mood} size={isNarrow ? 64 : 40} />
+          </span>
+          <div style={{ minWidth: 0, textAlign: isNarrow ? 'center' : undefined }}>
             <div style={s.title}>Hub Guide</div>
             <div style={s.sub}>Knows everything you can see in the Hub</div>
           </div>
-          <button style={s.close} onClick={() => setOpen(false)} aria-label="Close">
+          <button style={isNarrow ? { ...s.close, position: 'absolute', right: 14, top: 6 } : s.close} onClick={() => setOpen(false)} aria-label="Close">
             <Icon name="close" size={15} />
           </button>
         </div>
@@ -400,17 +453,17 @@ const TONES = {
 
 const s = {
   scrim: { position: 'fixed', inset: 0, zIndex: 280, background: 'rgba(20,24,32,0.12)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)', animation: 'hubFade 0.25s ease' },
-  orbBtn: {
-    position: 'fixed', zIndex: 270, width: 60, height: 60, borderRadius: 30, padding: 0, border: '1px solid var(--glass-edge)',
-    background: 'radial-gradient(circle at 50% 50%, #26343a, #141a1e)', boxShadow: '0 10px 30px rgba(20,24,32,0.28)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-    transition: 'transform 0.3s cubic-bezier(0.22,1,0.36,1), opacity 0.2s ease',
+  // The orb on its way between its home and the panel (Dec 2026).
+  flyer: {
+    position: 'fixed', zIndex: 400, borderRadius: '50%', overflow: 'hidden', pointerEvents: 'none',
+    display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 30px rgba(20,24,32,0.3)',
+    transition: 'left 0.6s cubic-bezier(0.34,1.3,0.64,1), top 0.6s cubic-bezier(0.34,1.3,0.64,1), width 0.6s ease, height 0.6s ease',
   },
-  orbBtnHidden: { transform: 'scale(0.6)', opacity: 0, pointerEvents: 'none' },
+  // On a computer: docked beside the sidebar, the page pushed over to make room.
   panel: {
-    position: 'fixed', right: 18, bottom: 18, top: 18, width: 410, maxWidth: 'calc(100vw - 36px)', zIndex: 290,
+    position: 'fixed', bottom: 14, top: 14, maxWidth: 'calc(100vw - 120px)', zIndex: 290,
     display: 'flex', flexDirection: 'column', borderRadius: 26, background: 'var(--bg-sidebar)', border: '1px solid var(--glass-edge)',
-    transformOrigin: 'bottom right', transition: 'transform 0.42s cubic-bezier(0.22,1,0.36,1), opacity 0.22s ease',
+    transformOrigin: 'left center', transition: 'transform 0.5s cubic-bezier(0.2,0.9,0.2,1), opacity 0.25s ease',
   },
   // On a phone: a sheet that slides up from the bottom edge (Nov 2026).
   panelNarrow: { left: 0, right: 0, width: 'auto', maxWidth: 'none', top: 'calc(70px + env(safe-area-inset-top, 0px))', bottom: 0, borderRadius: '30px 30px 0 0', paddingBottom: 'env(safe-area-inset-bottom, 0px)', transition: 'transform 0.5s cubic-bezier(0.2,0.9,0.2,1), opacity 0.2s ease' },
@@ -418,8 +471,10 @@ const s = {
   grabber: { alignSelf: 'center', width: 64, height: 22, border: 0, background: 'none', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
   grabberBar: { width: 40, height: 5, borderRadius: 3, background: 'var(--text-quaternary)' },
   panelOpen: { transform: 'none', opacity: 1, pointerEvents: 'auto' },
-  panelShut: { transform: 'translateY(18px) scale(0.94)', opacity: 0, pointerEvents: 'none' },
+  panelShut: { transform: 'translateX(-28px)', opacity: 0, pointerEvents: 'none' },
   head: { display: 'flex', alignItems: 'center', gap: 12, padding: '14px 14px 12px 16px', borderBottom: '1px solid var(--border)' },
+  // On a phone the orb sits centred at the top of the sheet, big.
+  headNarrow: { position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '0 14px 12px', borderBottom: '1px solid var(--border)' },
   title: { fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' },
   sub: { fontSize: 12, color: 'var(--text-tertiary)' },
   close: { marginLeft: 'auto', width: 34, height: 34, borderRadius: 17, border: '1px solid var(--border)', background: 'rgba(var(--paper-rgb), 0.4)', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },

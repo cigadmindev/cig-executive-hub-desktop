@@ -95,8 +95,8 @@ export function SkeletonRows({ rows = 4, padding = '13px 16px' }) {
 // Call toast('Claimed.', 'It is yours at Ridgeland.') from anywhere; the one
 // <Toaster /> in the layout shows it. It never blocks anything.
 const listeners = new Set();
-export function toast(title, body) {
-  listeners.forEach((fn) => fn({ id: Date.now() + Math.random(), title, body }));
+export function toast(title, body, ms = 2800) {
+  listeners.forEach((fn) => fn({ id: Date.now() + Math.random(), title, body, ms }));
 }
 
 export function Toaster({ bottom = 24 }) {
@@ -104,7 +104,7 @@ export function Toaster({ bottom = 24 }) {
   useEffect(() => {
     const add = (t) => {
       setItems((cur) => [...cur.slice(-2), t]);
-      setTimeout(() => setItems((cur) => cur.filter((x) => x.id !== t.id)), 2800);
+      setTimeout(() => setItems((cur) => cur.filter((x) => x.id !== t.id)), t.ms ?? 2800);
     };
     listeners.add(add);
     return () => listeners.delete(add);

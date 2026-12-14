@@ -2,6 +2,7 @@
 // iPhone app; on the web nothing changes. Loaded once from main.jsx.
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isApp } from './platform';
+import { firmFeel } from './feel';
 
 // Printing goes through a small native helper (SceneDelegate.swift), which
 // lays the document out and opens the iPhone print sheet - from there it
@@ -35,6 +36,16 @@ async function shareBlobUrl(href, name) {
 
 export function initApp() {
   if (!isApp) return;
+
+  // Feel (Dec 2026, Round 1): a firmer tap on the buttons that do something -
+  // Submit, Approve, Save, + Add - so the phone answers the press. Tabs and
+  // rows give their own lighter tap.
+  document.addEventListener('click', (e) => {
+    const b = e.target?.closest?.('button');
+    if (!b || b.disabled) return;
+    const st = b.getAttribute('style') || '';
+    if (b.hasAttribute('data-primary') || /background: var\(--(ink|neon|danger)\)/.test(st)) firmFeel();
+  }, true);
   const root = document.documentElement;
   root.classList.add('is-app');
 

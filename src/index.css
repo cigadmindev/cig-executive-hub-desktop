@@ -1077,3 +1077,43 @@ html.is-app button, html.is-app nav, html.is-app [role="button"], html.is-app a 
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 html.is-app * { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+/* The Hub Guide's orb at home (Dec 2026, Round 1): sidebar on a computer,
+   page header on a phone. It steps away while the Guide is open - on a
+   computer it flies into the panel, on a phone it pops up in the sheet - and
+   comes back when the Guide closes. */
+.hub-guide-btn { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; display: inline-flex; flex-shrink: 0; }
+.hub-guide-row { text-align: left; }
+.hub-guide-row:hover { background: var(--hover-wash) !important; }
+.hub-guide-orb {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 50%; overflow: hidden;
+  box-shadow: 0 4px 12px rgba(20, 26, 30, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.64, 1), opacity 0.22s ease;
+}
+.hub-guide-btn:hover .hub-guide-orb, .hub-guide-row:hover .hub-guide-orb { transform: scale(1.1); }
+.hub-guide-btn:active .hub-guide-orb, .hub-guide-row:active .hub-guide-orb { transform: scale(0.92); }
+html[data-guide-orb-away] .hub-guide-orb { opacity: 0; transform: scale(0.4); }
+.hub-guide-pop { animation: hubGuidePop 0.55s cubic-bezier(0.34, 1.4, 0.64, 1) 0.25s both; }
+@keyframes hubGuidePop { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hub-guide-orb { transition: none; } .hub-guide-pop { animation: none; } }
+
+/* The TestFlight bar's colours (Dec 2026, Round 1): taken from the iPhone
+   app's theme so the web bar and the app bar are the same bar. */
+:root {
+  --tf-bar-top: rgba(255, 255, 255, 0.80);
+  --tf-bar-bottom: rgba(255, 255, 255, 0.55);
+  --tf-bar-edge: rgba(255, 255, 255, 0.85);
+  --tf-bar-shadow: rgba(0, 0, 0, 0.12);
+  --tf-circle-shadow: rgba(10, 126, 164, 0.16);
+}
+:root[data-theme="dark"] {
+  --tf-bar-top: rgba(42, 44, 48, 0.85);
+  --tf-bar-bottom: rgba(42, 44, 48, 0.62);
+  --tf-bar-edge: rgba(255, 255, 255, 0.14);
+  --tf-bar-shadow: rgba(0, 0, 0, 0.3);
+  --tf-circle-shadow: rgba(0, 0, 0, 0.4);
+}
+.hub-bar-rise { animation: hubBarRise 0.2s ease both; }
+@keyframes hubBarRise { from { opacity: 0; } to { opacity: 1; } }
+.hub-bottom-bar { transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.2, 1), opacity 0.25s ease; }
+@media (prefers-reduced-motion: reduce) { .hub-bar-rise { animation: none; } }
