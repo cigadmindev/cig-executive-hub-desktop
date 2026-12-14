@@ -129,10 +129,10 @@ exports.confirmExpenseReportDownloaded = onCall(async (request) => {
   return { ok: true };
 });
 
-// Reports age out after ninety days. They are kept rather than deleted on
-// download - see confirmExpenseReportDownloaded - so without this they would
-// accumulate forever. Ninety days covers a quarter, which is the window
-// anyone is realistically going back over.
+// Reports age out after a year (was ninety days; changed 14 Dec 2026 so
+// finance can go back over a whole fiscal year from one list). They are kept
+// rather than deleted on download, so without this they would accumulate
+// forever.
 //
 // The receipt records themselves are permanent. This only removes the
 // compiled report.
@@ -141,11 +141,11 @@ exports.sweepOldExpenseReports = onSchedule(
   async () => {
     const db = admin.firestore();
     const bucket = admin.storage().bucket();
-    const cutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
+    const cutoff = Date.now() - 365 * 24 * 60 * 60 * 1000;
 
     const snap = await db.collection(REPORTS).where('generatedAt', '<', cutoff).get();
     if (snap.empty) {
-      console.log('No expense reports older than ninety days.');
+      console.log('No expense reports older than a year.');
       return;
     }
 
@@ -162,6 +162,6 @@ exports.sweepOldExpenseReports = onSchedule(
       }
     }
 
-    console.log('Removed ' + removed + ' expense report(s) older than ninety days.');
+    console.log('Removed ' + removed + ' expense report(s) older than a year.');
   }
 );

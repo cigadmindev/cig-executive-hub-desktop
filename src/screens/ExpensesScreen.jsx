@@ -195,8 +195,14 @@ export default function ExpensesScreen() {
 
   const periodReports = reports.filter((r) => r.kind === 'period').sort((a, b) => b.dateKey.localeCompare(a.dateKey));
   const latest = periodReports[0] ?? null;
-  const older = reports
-    .filter((r) => (r.kind === 'period' && r !== latest) || r.kind === 'monthly')
+  // Every report in one list, newest first (14 Dec 2026): Sam collects them
+  // all from one place. A period that has ended with no report yet is listed
+  // too, with Build now - so a missed Saturday never means waiting a week.
+  const builtIds = new Set(reports.map((r) => r.periodId ?? r.dateKey));
+  const unbuilt = periods
+    .filter((p) => p.windowEndKey < today && !builtIds.has(p.id) && p.startKey >= '2026-09-28')
+    .map((p) => ({ dateKey: p.id, periodId: p.id, label: p.label + ' (' + periodRange(p) + ')', kind: 'period', missing: true }));
+  const older = [...reports.filter((r) => r.kind === 'period' || r.kind === 'monthly'), ...unbuilt]
     .sort((a, b) => b.dateKey.localeCompare(a.dateKey));
   const [pastOpen, setPastOpen] = useState(false);
   const [rebuilding, setRebuilding] = useState(null);
@@ -205,14 +211,16 @@ export default function ExpensesScreen() {
     run(() => downloadReport(key, which), null, 'Could not download');
   const rebuild = (r) =>
     confirm({
-      title: `Rebuild ${r.label}?`,
-      body: 'The spreadsheet and photos are made again from every receipt in that period as it is now, including accounts Finance has given and receipts moved in or out.',
-      confirmLabel: 'Rebuild',
+      title: r.missing ? `Build ${r.label.split(' (')[0]} now?` : `Rebuild ${r.label}?`,
+      body: r.missing
+        ? 'The spreadsheet and photos are made from every receipt in that period, and appear here to download.'
+        : 'The spreadsheet and photos are made again from every receipt in that period as it is now, including accounts Finance has given and receipts moved in or out.',
+      confirmLabel: r.missing ? 'Build now' : 'Rebuild',
       onConfirm: async () => {
         setRebuilding(r.dateKey);
         try {
           const res = await rebuildPeriod(r.periodId ?? r.dateKey);
-          notify('Rebuilt', `${r.label}: ${res.receipts} receipts, $${formatAmount(res.totalCents)}.`);
+          notify(r.missing ? 'Built' : 'Rebuilt', `${r.label.split(' (')[0]}: ${res.receipts} receipts, $${formatAmount(res.totalCents)}.`);
         } catch (err) {
           notify('Could not rebuild', plainError(err, 'Try again.'));
         } finally {
@@ -325,13 +333,13 @@ export default function ExpensesScreen() {
           {isNarrow ? <span style={{ gridColumn: '1 / -1', display: 'flex', gap: 8, flexWrap: 'wrap' }}>{[
             isAdmin || isFinance ? <button key="a" style={styles.toolBtn} onClick={() => setManaging(true)}>Manage accounts</button> : null,
             isAdmin || isFinance ? <button key="e" style={styles.toolBtn} onClick={() => setManagingEntities(true)}>Entities</button> : null,
-            older.length ? <button key="p" style={styles.toolBtn} onClick={() => setPastOpen((v) => !v)}>{pastOpen ? 'Hide past reports' : `Past reports · ${older.length}`}</button> : null,
+            older.length ? <button key="p" style={styles.toolBtn} onClick={() => setPastOpen((v) => !v)}>{pastOpen ? 'Hide reports' : `All reports · ${older.length}`}</button> : null,
           ]}</span> : null}
           {!isNarrow ? (
             <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end', marginLeft: 'auto' }}>
               {isAdmin || isFinance ? <button style={styles.toolBtn} onClick={() => setManaging(true)}>Manage accounts</button> : null}
               {isAdmin || isFinance ? <button style={styles.toolBtn} onClick={() => setManagingEntities(true)}>Entities</button> : null}
-              {older.length ? <button style={styles.toolBtn} onClick={() => setPastOpen((v) => !v)}>{pastOpen ? 'Hide past reports' : `Past reports · ${older.length}`}</button> : null}
+              {older.length ? <button style={styles.toolBtn} onClick={() => setPastOpen((v) => !v)}>{pastOpen ? 'Hide reports' : `All reports · ${older.length}`}</button> : null}
             </span>
           ) : null}
         </div>
@@ -340,13 +348,23 @@ export default function ExpensesScreen() {
         <div style={{ ...styles.card, marginBottom: 14 }}>
           {older.map((r) => (
             <div key={r.dateKey} style={styles.pastRow}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>{r.label}{r.kind === 'monthly' ? <span style={styles.muted}> · before fiscal periods</span> : null}</div>
-                <div style={styles.small}>{r.receiptCount} receipt{r.receiptCount === 1 ? '' : 's'} · {money(r.totalCents)}</div>
+              <div style={{ flex: isNarrow ? '1 1 100%' : '1 1 180px', minWidth: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>
+                  {r.label.split(' (')[0]}
+                  {r.kind === 'monthly' ? <span style={styles.muted}> · before fiscal periods</span> : null}
+                  {!r.missing && !(r.downloadedByUids ?? []).includes(user?.uid) ? <span style={styles.newTag}> · New</span> : null}
+                </div>
+                <div style={styles.small}>{r.missing ? 'Not built yet' : `${r.receiptCount} receipt${r.receiptCount === 1 ? '' : 's'} · ${money(r.totalCents)}`}</div>
               </div>
-              {r.archivePath ? <button style={d.ghost} onClick={() => download(r.dateKey, 'photos')}>Photos</button> : null}
-              <button style={d.ghost} onClick={() => download(r.dateKey)}>Download</button>
-              {r.kind === 'period' && (isAdmin || isFinance) ? <button style={d.ghost} disabled={rebuilding === r.dateKey} onClick={() => rebuild(r)}>{rebuilding === r.dateKey ? 'Rebuilding…' : 'Rebuild'}</button> : null}
+              {r.missing ? (
+                isAdmin || isFinance ? <button style={styles.rowBtn} disabled={rebuilding === r.dateKey} onClick={() => rebuild(r)}>{rebuilding === r.dateKey ? 'Building…' : 'Build now'}</button> : null
+              ) : (
+                <>
+                  <button style={styles.rowBtn} onClick={() => download(r.dateKey)}>Spreadsheet</button>
+                  {r.archivePath ? <button style={styles.rowBtn} onClick={() => download(r.dateKey, 'photos')}>Photos</button> : null}
+                  {r.kind === 'period' && (isAdmin || isFinance) ? <button style={styles.textBtn} disabled={rebuilding === r.dateKey} onClick={() => rebuild(r)}>{rebuilding === r.dateKey ? 'Rebuilding…' : 'Rebuild'}</button> : null}
+                </>
+              )}
             </div>
           ))}
         </div>
@@ -1077,11 +1095,13 @@ const styles = {
   big: { margin: '4px 0 0', fontSize: 18, fontWeight: 800, color: 'var(--text-primary)' },
   small: { margin: '4px 0 0', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.45 },
   stale: { fontSize: 12, fontWeight: 700, color: 'var(--warn)' },
+  rowBtn: { ...d.ghost, flex: '0 0 auto', width: 'auto', minWidth: 0, padding: '0 14px' },
+  newTag: { fontSize: 12, fontWeight: 700, color: 'var(--neon)' },
   toolsRow: { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 },
   selectLabel: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: 'var(--text-tertiary)' },
   smallSelect: { background: 'var(--bg-inset)', border: '1px solid var(--border)', borderRadius: 12, height: 38, color: 'var(--text-primary)', fontFamily: 'inherit', fontSize: 13.5, padding: '0 10px' },
   toolBtn: { ...d.ghost, flex: 'none', minHeight: 38, padding: '0 16px' },
-  pastRow: { display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderTop: '1px solid var(--border)' },
+  pastRow: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '8px 0', borderTop: '1px solid var(--border)' },
   thumb: { width: 84, height: 112, borderRadius: 8, background: 'var(--bg-inset)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden', padding: 0, cursor: 'pointer' },
   thumbImg: { width: '100%', height: '100%', objectFit: 'cover' },
   amount: { margin: '6px 0 2px', fontSize: 24, fontWeight: 800, color: 'var(--text-primary)' },
