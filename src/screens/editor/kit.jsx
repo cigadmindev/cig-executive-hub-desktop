@@ -46,7 +46,8 @@ export function EditorShell({ area, title, subtitle, dirty, makeSaves, summary, 
   const save = async () => {
     setSaving(true);
     try {
-      for (const s of makeSaves()) await saveField(area, s.path, s.value, typeof summary === 'function' ? summary(s) : summary, get(s.path) ?? null);
+      // Firestore can't store 'undefined'; a round trip through JSON drops it.
+      for (const s of makeSaves()) await saveField(area, s.path, s.value == null ? null : JSON.parse(JSON.stringify(s.value)), typeof summary === 'function' ? summary(s) : summary, get(s.path) ?? null);
     } catch (e) { notify('That didn’t save', plainError(e)); }
     setSaving(false);
   };

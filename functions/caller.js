@@ -14,7 +14,9 @@ async function requireLive(request) {
   if (!me || me.active === false || me.isGhost === true) {
     throw new HttpsError('permission-denied', 'This login is not active.');
   }
-  return me;
+  const H = require('./hubConfig');
+  await H.loadJobAliases();
+  return H.withMainJob(me);
 }
 
 module.exports = { requireLive };

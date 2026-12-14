@@ -4,9 +4,8 @@ import { useAvailability } from '../context/AvailabilityContext';
 import { brands } from '../data/mockData';
 import { atLeast, accessLevel, rowForJob, usesUnavailableDates } from '../data/accessMatrix';
 
-// Who sees what rows for people outside the company.
-const OUTSIDE_JOBS = ['marketing', 'video'];
 import { useCustomLocations } from '../context/CustomLocationsContext';
+import { OUTSIDE_JOBS } from '../data/outsideJobs';
 import DatePickerField from '../components/DatePickerField';
 import { useDialog } from '../hooks/useDialog';
 import PageHeader from '../components/PageHeader';

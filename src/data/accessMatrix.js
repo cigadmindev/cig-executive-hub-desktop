@@ -100,8 +100,23 @@ ROWS.forEach((row) => {
   if (NOTES[row.id]) row.d.note = NOTES[row.id];
 });
 
+// Job titles added in the Hub Editor (Dec 2026): a new title that works
+// exactly like an existing row. { 'Kitchen Lead': 'km' }
+let JOB_ALIASES = {};
+export function setJobAliases(a) {
+  JOB_ALIASES = a || {};
+}
 export function rowForJob(job) {
-  return ROWS.find((row) => row.jobs.includes(job)) ?? null;
+  return ROWS.find((row) => row.jobs.includes(job)) ?? ROWS.find((row) => row.id === JOB_ALIASES[job]) ?? null;
+}
+// The row's own main title for an added one ('Kitchen Lead' -> 'Kitchen Manager'),
+// so anything that checks a job by name treats them the same.
+export function mainJob(job) {
+  if (!job || ROWS.some((row) => row.jobs.includes(job))) return job;
+  return ROWS.find((row) => row.id === JOB_ALIASES[job])?.jobs[0] ?? job;
+}
+export function jobAliases() {
+  return { ...JOB_ALIASES };
 }
 
 // Executives don't ask for time off; they put in the dates they'll be

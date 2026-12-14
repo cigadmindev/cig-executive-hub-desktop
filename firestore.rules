@@ -56,7 +56,16 @@ service cloud.firestore {
     function matrixRow() {
       return rowOf(me().get('job', ''));
     }
+    // Job titles added in the Hub Editor (Dec 2026) act like an existing
+    // row (hubConfig/jobs.aliases). Read only for a title not listed here.
     function rowOf(job) {
+      return job in KNOWN_JOBS() ? KNOWN_JOBS()[job] : aliasRow(job);
+    }
+    function aliasRow(job) {
+      let path = /databases/$(database)/documents/hubConfig/jobs;
+      return exists(path) ? get(path).data.get('aliases', {}).get(job, 'none') : 'none';
+    }
+    function KNOWN_JOBS() {
       return {
         'Owner': 'owner', 'CEO': 'owner', 'COO': 'coo', 'Financials': 'financials',
         'Culinary Director': 'culinary', 'Culinary Manager': 'culinary', 'Beverage Manager': 'beverage',
@@ -64,7 +73,7 @@ service cloud.firestore {
         'Sous Chef': 'sous', 'Catering & Events': 'catering', 'IT & Training': 'it', 'Marketing': 'marketing',
         'Communications': 'marketing', 'Videographer': 'video', 'HR': 'hr', 'Real Estate': 'realestate',
         'Investor': 'investor'
-      }.get(job, 'none');
+      };
     }
     // The Daily checklists column (14 Oct 2026), read live like the
     // pre-opening one. Work: GMs, assistant managers and chefs by default.

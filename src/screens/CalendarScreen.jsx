@@ -8,6 +8,7 @@ import { useRenewals } from '../context/RenewalsContext';
 import { useEventRequests } from '../context/EventRequestsContext';
 import { useCustomLocations } from '../context/CustomLocationsContext';
 import { brands , hasFeature } from '../data/mockData';
+import { SHORT_BRAND } from '../theme/colors';
 import { brandColors } from '../theme/colors';
 import MonthCalendar from '../components/MonthCalendar';
 import TimePickerField from '../components/TimePickerField';
@@ -19,7 +20,6 @@ import { fmtDay, fmtTime } from '../lib/dates';
 import { modalBackdrop, modalSurface } from '../theme/modal';
 
 // Shorter restaurant names where space is tight.
-const SHORT_BRAND = { 'Taste Italian Kitchen': 'Taste', 'Blutos Greek Tavern': 'Blutos', 'Heritage Chophouse': 'Heritage', 'Sunnyside Social': 'Sunnyside' };
 const shortBrand = (name) => SHORT_BRAND[name] ?? name;
 
 function dayKey(d) {

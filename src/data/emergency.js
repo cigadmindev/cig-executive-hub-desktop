@@ -1,0 +1,158 @@
+// Emergency Procedures: each situation and its steps. Editable in the Hub
+// Editor (Dec 2026); this is the default.
+export const SITUATIONS = [
+  {
+    key: 'robbery',
+    title: 'Robbery, with or without a gun',
+    steps: [
+      'Concede to any and all demands. Stay as calm as you can.',
+      'The safety of your guests and staff is the only thing that matters. You are not here to protect the business.',
+      'Once it is over, call 911 and local security if applicable.',
+      'Make camera footage available. Attend to your staff.',
+      'Any guests who choose to stay for police interviews may do so.',
+      'Call your direct supervisor immediately after 911.',
+    ],
+  },
+  {
+    key: 'fire',
+    title: 'Kitchen fire, any size',
+    steps: [
+      'Use fire extinguishers as needed.',
+      'Clear the kitchen. Keep staff safe.',
+      'Call 911 or the fire department, and security if applicable.',
+      'Assess damage and inform guests as needed.',
+      'Decide whether to close, depending on the degree of fire and whether the Ansul system deployed.',
+      'Call your direct supervisor.',
+    ],
+  },
+  {
+    key: 'hood',
+    title: 'Hood fans go off',
+    needsVendor: 'the hood repair company',
+    steps: [
+      'Check the breaker box for tripped breakers.',
+      'Turn off all equipment the hood serves. Avoid heat build-up.',
+      'Stop cooking under the hood that is not working.',
+      'Call the hood repair company from your emergency call list.',
+      'Do your best to keep heat from tripping the Ansul system.',
+      'Call your direct supervisor.',
+    ],
+  },
+  {
+    key: 'water-heater',
+    title: 'Hot water heater stops, floods or breaks down',
+    needsVendor: 'the plumber, and the property manager if applicable',
+    steps: [
+      'No hot water means no service. Stop serving immediately.',
+      'Call the plumber from your emergency call list, and the property manager if applicable.',
+      'Clean up if the heater has overheated or blown.',
+      'Call your direct supervisor.',
+    ],
+  },
+  {
+    key: 'power',
+    title: 'Power failure, day or night',
+    needsVendor: 'the power company and the property manager',
+    steps: [
+      'Check the emergency kit for flashlights if needed.',
+      'Call the power company, and the property manager if applicable.',
+      'Keep talking to your staff. Work out how long it may last before deciding about cutting anyone.',
+      'If it lasts more than 15 minutes, clear the building of all guests.',
+      'Guests may stay until it is fixed if they want. Anyone leaving does not need to settle their check — enter open checks as comps and detail them for insurance.',
+      'Make sure all gas is turned off on cooking equipment. Pilots can stay; nothing else should be running.',
+      'Call your direct supervisor.',
+    ],
+  },
+  {
+    key: 'hvac',
+    title: 'AC or heat stops working',
+    needsVendor: 'the electrician or HVAC company',
+    steps: [
+      'Check the breakers first.',
+      'Call the electrician or HVAC company from your call list.',
+      'Tell guests and let them decide whether to wait it out. Anyone leaving does not have to settle their check — keep comps for insurance.',
+      'Call your direct supervisor.',
+    ],
+  },
+  {
+    key: 'injury',
+    title: 'Kitchen staff or guest injury',
+    steps: [
+      'Get the on-site manager involved. Give first aid if you are able.',
+      'Judge the severity. Better to be safe than sorry.',
+      'Decide whether an ambulance is needed, or whether a manager can drive a staff member to hospital. If a guest is involved, always call 911.',
+      'Document it thoroughly. Get names if a guest is involved and follow the procedure closely.',
+      'Stay calm and keep staff from getting drawn in.',
+      'Stay with the person as long as it takes to keep things calm and organised.',
+      'Take photos of the area or the injury if they might be needed.',
+      'Call your direct supervisor, and document it for insurance.',
+    ],
+  },
+  {
+    key: 'assault',
+    title: 'Guest assaulted on the property',
+    needsVendor: 'the insurance company',
+    steps: [
+      'Call police or 911 immediately. Call an ambulance if the injury is serious.',
+      'Keep the guest calm and reassured. Give them somewhere comfortable to wait, and stay with them.',
+      'Give police full access to the camera system when they arrive, along with any descriptions guests can give.',
+      'Treat the whole area as a crime scene and keep everyone away.',
+      'Call the insurance company from your call list.',
+      'Call your direct supervisor.',
+    ],
+  },
+  {
+    key: 'weather',
+    title: 'Major leak, building issue, tornado or weather event',
+    steps: [
+      'Call 911, security or the property manager immediately.',
+      'Assess the damage and photograph every affected area.',
+      'Keep staff and guests safe, and keep talking to them.',
+      'If there are injuries, document them and make sure 911 knows.',
+      'Close the restaurant if there is any doubt about safety.',
+      'Call your direct supervisor.',
+    ],
+  },
+  {
+    key: 'altercation',
+    title: 'Guest or staff interaction leads to injury',
+    needsVendor: 'the insurance company',
+    steps: [
+      'Call 911 or the police immediately.',
+      'Defuse it without causing more harm. De-escalate as best you can and work as a team with the other managers.',
+      'Get statements from guests if applicable.',
+      'Call the insurance company if anyone is injured or anything is damaged.',
+      'Call your direct supervisor.',
+    ],
+  },
+  {
+    key: 'break-in',
+    title: 'Overnight break-in',
+    steps: [
+      'Stay out of the building. No staff goes in.',
+      'Call 911, police, security, and the property manager if applicable.',
+      'Photograph any exterior damage.',
+      'Keep staff available once the damage has been assessed.',
+      'Call your direct supervisor.',
+    ],
+  },
+  {
+    key: 'grease-trap',
+    title: 'Grease trap overflows',
+    needsVendor: 'the grease trap company or plumber, and the property manager',
+    steps: [
+      'Call the grease trap company or plumber if applicable.',
+      'Call the property manager.',
+      'Judge how bad it is. You may have to close — but call your direct supervisor before you do.',
+    ],
+  },
+  {
+    key: 'choking',
+    title: 'Someone chokes or collapses',
+    steps: [
+      'Get anyone who knows the Heimlich manoeuvre or CPR to help.',
+      'Call 911 even if someone is already assisting.',
+      'Call your direct supervisor.',
+    ],
+  },
+];

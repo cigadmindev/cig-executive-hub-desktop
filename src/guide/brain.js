@@ -798,18 +798,20 @@ function itemStatus(s, ctx, memory) {
 function pageAnswer(s, ctx, memory) {
   let best = null;
   for (const p of PAGES) {
-    const score = p.k.reduce((n, k) => {
+    let score = p.k.reduce((n, k) => {
       if (s.includes(k)) return n + k.length + 3;
       const kw = k.split(' ').filter((w) => w.length >= 3 && !['what', 'where', 'how', 'the', 'does', 'who', 'can', 'are', 'for', 'and', "what's", 'whats'].includes(w));
       return kw.length >= 2 && kw.every((w) => has(s, w)) ? n + k.length : n;
-    }, 0);
+    }, 0) + 0;
+    // An admin's own answer (Hub Editor) wins over a built-in one it matches.
+    if (score > 0 && p.id.startsWith('own-')) score += 100;
     if (score > (best?.score ?? 0)) best = { p, score };
   }
   if (!best || best.score < 5) return null;
   const p = best.p;
   if (p.admin && !ctx.isAdmin) return { text: "That's something only admins can do. Ask Brenner or an admin." };
   if (p.need && !ctx.can(p.need)) return { text: `${p.label ?? 'That'} isn't part of your access. If you think it should be, ask Brenner.` };
-  const out = { text: p.a, chips: p.chips, serious: p.serious };
+  const out = { text: p.a, chips: p.chips, serious: p.serious, own: p.id.startsWith('own-') };
   if (p.to) out.go = { to: p.to, label: p.label ?? 'Take me there' };
   if (p.loc) {
     const pl = placeFor(s, ctx, memory);
@@ -860,6 +862,8 @@ export function answer(raw, ctx, memory = {}) {
   // Emergencies are always straight.
   const page = pageAnswer(s, ctx, memory);
   if (page?.serious) return done(page);
+  // An admin's own answer (Hub Editor) comes before anything worked out.
+  if (page?.own) return done(page);
 
   // Small talk.
   if (/^(hi|hey|hello|yo|hiya|howdy|sup|good (morning|afternoon|evening)|morning|evening)\b[ !.]*$/.test(t)) {

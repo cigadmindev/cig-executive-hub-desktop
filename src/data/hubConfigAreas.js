@@ -11,6 +11,14 @@ import { OPERATIONAL_ITEMS } from './locationTiles';
 import { categories } from './mockData';
 import { TIMELINE_BUCKETS, INITIAL_SETUP_WINDOW, PRE_OPENING_ORDERS_SECTIONS, OPERATIONAL_POC_SECTIONS } from './openingChecklistData';
 import { TEMPLATES, DEFAULT_TEMPLATE_ID } from './checklists';
+import { SITUATIONS } from './emergency';
+import { OUTSIDE_JOBS } from './outsideJobs';
+import { brandColors, SHORT_BRAND } from '../theme/colors';
+import { brands } from './mockData';
+import { defaultBrands } from './hubConfig';
+import { setJobAliases } from './accessMatrix';
+import { JOB_OPTIONS, EVENT_NEEDS_OPTIONS } from '../context/EventRequestsContext';
+import { PAGES } from '../guide/knowledge';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const refill = (arr, items) => { arr.length = 0; arr.push(...items); };
@@ -30,6 +38,12 @@ export const DEFAULTS = {
   buckets: clone(TIMELINE_BUCKETS),
   setup: { ...INITIAL_SETUP_WINDOW },
   template: clone(TEMPLATES[DEFAULT_TEMPLATE_ID].items),
+  emergency: clone(SITUATIONS),
+  outside: [...OUTSIDE_JOBS],
+  colors: { ...brandColors },
+  short: { ...SHORT_BRAND },
+  jobs: [...JOB_OPTIONS],
+  pages: PAGES.length,
 };
 
 const LIST_FIELDS = ['title', 'subtitle', 'intro', 'workers', 'tasks'];
@@ -111,7 +125,41 @@ function applyOpening(c = {}) {
   refill(tpl.items, items);
 }
 
-const APPLY = { daily: applyDaily, renewals: applyRenewals, integrations: applyIntegrations, tiles: applyTiles, folders: applyFolders, poc: applyPoc, opening: applyOpening };
+function applyEmergency(c = {}) { refill(SITUATIONS, byKey(DEFAULTS.emergency, c.list, 'key', ['title', 'steps', 'needsVendor'])); }
+function applyOutside(c = {}) { refill(OUTSIDE_JOBS, c.rows ?? DEFAULTS.outside); }
+
+// Colours and short names follow the restaurant, by id, so a renamed
+// restaurant keeps its colour.
+function applyCalendar(c = {}) {
+  refillObj(brandColors, { ...DEFAULTS.colors });
+  refillObj(SHORT_BRAND, { ...DEFAULTS.short });
+  for (const d of defaultBrands) {
+    const now = brands.find((b) => b.id === d.id)?.name ?? d.name;
+    const color = c.colors?.[d.id] ?? DEFAULTS.colors[d.name];
+    if (color) { brandColors[now] = color; brandColors[d.name] = color; }
+    const short = c.short?.[d.id] ?? DEFAULTS.short[d.name];
+    if (short) SHORT_BRAND[now] = short;
+  }
+}
+
+function applyJobs(c = {}) {
+  const aliases = c.aliases ?? {};
+  setJobAliases(aliases);
+  refill(JOB_OPTIONS, [...DEFAULTS.jobs, ...Object.keys(aliases).filter((j) => !DEFAULTS.jobs.includes(j))]);
+  refill(EVENT_NEEDS_OPTIONS, JOB_OPTIONS.filter((j) => j !== 'Investor'));
+}
+
+// Your own Guide answers go after the built-in ones, so they're found the
+// same way (by their key words).
+function applyGuide(c = {}) {
+  PAGES.length = DEFAULTS.pages;
+  for (const a of c.answers ?? []) {
+    if (!a.a || !(a.k ?? []).length) continue;
+    PAGES.push({ id: 'own-' + a.id, k: a.k.map((x) => String(x).toLowerCase()), a: a.a, ...(a.to ? { to: a.to, label: a.label || 'Take me there' } : {}), ...(a.admin ? { admin: true } : {}) });
+  }
+}
+
+const APPLY = { emergency: applyEmergency, outside: applyOutside, calendar: applyCalendar, jobs: applyJobs, guide: applyGuide, daily: applyDaily, renewals: applyRenewals, integrations: applyIntegrations, tiles: applyTiles, folders: applyFolders, poc: applyPoc, opening: applyOpening };
 export const AREAS = Object.keys(APPLY);
 export function applyAreas(docs) {
   for (const [area, fn] of Object.entries(APPLY)) {

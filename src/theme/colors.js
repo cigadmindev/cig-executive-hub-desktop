@@ -11,3 +11,6 @@ export const brandColors = {
 };
 
 
+
+// Short names on calendar entries. Editable in the Hub Editor (Dec 2026).
+export const SHORT_BRAND = { 'Taste Italian Kitchen': 'Taste', 'Blutos Greek Tavern': 'Blutos', 'Heritage Chophouse': 'Heritage', 'Sunnyside Social': 'Sunnyside' };

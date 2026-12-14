@@ -121,6 +121,12 @@ const IntegrationsEditor = lazyPage(() => import('./screens/editor/SimpleEditors
 const TilesEditor = lazyPage(() => import('./screens/editor/SimpleEditors').then((m) => ({ default: m.TilesEditor })));
 const FoldersEditor = lazyPage(() => import('./screens/editor/SimpleEditors').then((m) => ({ default: m.FoldersEditor })));
 const RenewalsEditor = lazyPage(() => import('./screens/editor/SimpleEditors').then((m) => ({ default: m.RenewalsEditor })));
+const PartC = (name) => lazyPage(() => import('./screens/editor/PartCEditors').then((m) => ({ default: m[name] })));
+const EmergencyEditor = PartC('EmergencyEditor');
+const AvailabilityEditor = PartC('AvailabilityEditor');
+const CalendarEditor = PartC('CalendarEditor');
+const JobsEditor = PartC('JobsEditor');
+const GuideEditor = PartC('GuideEditor');
 const PocEditor = lazyPage(() => import('./screens/editor/SimpleEditors').then((m) => ({ default: m.PocEditor })));
 
 function Gate() {
@@ -184,6 +190,11 @@ function Gate() {
         <Route path="/admin/editor/folders" element={<FoldersEditor />} />
         <Route path="/admin/editor/renewals" element={<RenewalsEditor />} />
         <Route path="/admin/editor/operational-poc" element={<PocEditor />} />
+        <Route path="/admin/editor/emergency" element={<EmergencyEditor />} />
+        <Route path="/admin/editor/availability" element={<AvailabilityEditor />} />
+        <Route path="/admin/editor/calendar" element={<CalendarEditor />} />
+        <Route path="/admin/editor/jobs" element={<JobsEditor />} />
+        <Route path="/admin/editor/guide" element={<GuideEditor />} />
         <Route path="/opening-replan" element={<RequireFeature feature="openingChecklist"><OpeningReplanScreen /></RequireFeature>} />
         <Route path="/brand/:brandId/location/:locationId/opening-checklist" element={<RequireBrand><RequireFeature feature="openingChecklist"><OpeningChecklistScreen /></RequireFeature></RequireBrand>} />
         <Route path="/brand/:brandId/location/:locationId/operational-poc" element={<RequireBrand><RequireFeature feature="operationalPoc"><OperationalPOCScreen /></RequireFeature></RequireBrand>} />

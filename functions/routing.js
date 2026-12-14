@@ -77,8 +77,10 @@ const notGhost = (u) => u.isGhost !== true;
 
 async function activeUsers() {
   const snap = await admin.firestore().collection('users').get();
+  const H = require('./hubConfig');
+  await H.loadJobAliases();
   // Leavers and ghost accounts are nobody's audience (S11).
-  return snap.docs.map((d) => ({ uid: d.id, ...d.data() })).filter((u) => u.active !== false && u.isGhost !== true);
+  return snap.docs.map((d) => H.withMainJob({ uid: d.id, ...d.data() })).filter((u) => u.active !== false && u.isGhost !== true);
 }
 
 async function brandForLocation(locationId) {

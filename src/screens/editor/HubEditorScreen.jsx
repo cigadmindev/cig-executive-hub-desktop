@@ -23,15 +23,16 @@ const GROUPS = [
     { key: 'integrations', icon: 'network', title: 'Integrations', sub: 'Systems each location uses', to: '/admin/editor/integrations' },
   ] },
   { label: 'Directory', cards: [
-    { key: 'emergency', icon: 'warning', title: 'Emergency Procedures', sub: 'Situations and their steps', next: 'C' },
-    { key: 'availability', icon: 'calendar', title: 'Availability', sub: 'Jobs outside the restaurants', next: 'C' },
+    { key: 'emergency', icon: 'warning', title: 'Emergency Procedures', sub: 'Situations and their steps', to: '/admin/editor/emergency' },
+    { key: 'availability', icon: 'calendar', title: 'Availability', sub: 'Jobs outside the restaurants', to: '/admin/editor/availability' },
     { key: 'hr', icon: 'people', title: 'HR', sub: 'HR firm, contacts, form links', to: '/hr', here: true },
     { key: 'expenses', icon: 'cash', title: 'Expenses', sub: 'Chart of accounts and periods (Finance)', to: '/expenses', here: true },
   ] },
   { label: 'Everyone', cards: [
-    { key: 'calendar', icon: 'calendar', title: 'Calendar', sub: 'Short restaurant names and colours', next: 'C' },
-    { key: 'jobs', icon: 'lock', title: 'Jobs & access', sub: 'Who sees what (job titles next)', to: '/admin/users', here: true },
-    { key: 'guide', icon: 'sparkles', title: 'Hub Guide', sub: 'Your own questions and answers', next: 'C' },
+    { key: 'calendar', icon: 'calendar', title: 'Calendar', sub: 'Short restaurant names and colours', to: '/admin/editor/calendar' },
+    { key: 'jobtitles', icon: 'person', title: 'Job titles', sub: 'Add a title that works like an existing job', to: '/admin/editor/jobs' },
+    { key: 'jobs', icon: 'lock', title: 'Who sees what', sub: 'What each job can see and do (Manage Logins)', to: '/admin/users', here: true },
+    { key: 'guide', icon: 'sparkles', title: 'Hub Guide', sub: 'Your own questions and answers', to: '/admin/editor/guide' },
     { key: 'repair', icon: 'wrench', title: 'Under repair', sub: 'Switch a page off for a while (Manage Logins tab)', to: '/admin/users', here: true },
   ] },
 ];
