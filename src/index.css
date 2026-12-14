@@ -1135,3 +1135,13 @@ html[data-guide-orb-away][data-guide-narrow] .hub-guide-orb { transform: scale(0
 @keyframes hubNotifUp { from { transform: translateY(105%); } to { transform: none; } }
 html[data-sheet-open] .hub-bottom-bar { transform: translateY(140px); opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .hub-notif-panel, .hub-notif-sheet { animation: none; } }
+
+/* While a page is scrolling (Dec 2026): Chrome redraws a bending pane every
+   frame it moves, and with many panes on screen some flicker in and out. So
+   while you scroll, the panes in that box are plain frosted glass, and the
+   bend comes back once you stop. */
+html.lens .is-scrolling [style*="var(--bg-card)"]:not(input):not(select):not(textarea),
+html.lens .is-scrolling [data-liquid] {
+  backdrop-filter: blur(3px) saturate(175%) brightness(1.05);
+}
+html.lens .is-scrolling [style*="var(--bg-card)"] [style*="var(--bg-card)"] { backdrop-filter: none; }
