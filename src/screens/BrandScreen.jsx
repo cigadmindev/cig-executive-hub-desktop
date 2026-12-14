@@ -225,7 +225,7 @@ export default function BrandScreen() {
                 return (
                   <button
                     data-card=""
-                    style={{ ...styles.card, ...(canOpen(loc) ? {} : styles.cardLocked), ...(loc.isCustom && user?.role === 'admin' ? { paddingBottom: 46 } : {}) }}
+                    style={{ ...styles.card, ...(canOpen(loc) ? {} : styles.cardLocked) }}
                     onClick={() => openLocation(loc)}
                   >
                     <span style={styles.cardTop}>
@@ -251,18 +251,16 @@ export default function BrandScreen() {
                     ) : (
                       <>
                         <span style={styles.cardSub}><span style={styles.openDot} />Open</span>
-                        <span style={{ ...styles.cardMeta, marginTop: 'auto' }}>Checklists, folders and requests</span>
+                        <span style={styles.bar}><span style={{ ...styles.barFill, width: '100%', background: 'var(--success)' }} /></span>
+                        <span style={styles.cardMeta}><span>Checklists, folders and requests</span></span>
                       </>
                     )}
                   </button>
                 );
               })()}
               {canOpen(loc) && hasUnseenForLocation(loc.id) ? <span style={styles.unseenDot} /> : null}
-              {loc.isCustom && user?.role === 'admin' ? (
-                <button style={styles.deleteLink} onClick={() => handleDeleteLocation(loc)} title="Delete location">
-                  Delete
-                </button>
-              ) : null}
+              {/* Delete moved off the cards (Dec 2026): it was too easy to
+                  hit. Closing or removing a location is in the Hub Editor. */}
             </div>
           ))}
         </div>
@@ -343,11 +341,13 @@ const styles = {
   saveButton: { flex: 1, padding: '9px 0', borderRadius: 999, background: 'var(--ink)', color: 'var(--ink-text)', fontWeight: 600, fontSize: 12, textTransform: 'none' },
   hint: { color: 'var(--text-secondary)', fontSize: 13 },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 14 },
-  cardWrap: { position: 'relative' },
+  // Every card in a row is the same height, open or opening (Dec 2026).
+  cardWrap: { position: 'relative', display: 'flex' },
   cardLocked: { opacity: 0.55 },
   unseenDot: { position: 'absolute', top: 10, left: 10, width: 10, height: 10, borderRadius: 5, background: 'var(--danger)' },
   card: {
     width: '100%',
+    height: '100%',
     minHeight: 124,
     background: 'var(--bg-card)',
     border: '1px solid var(--glass-edge)',

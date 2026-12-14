@@ -400,8 +400,13 @@ export default function HomeScreen() {
                       ) : null}
                       <span style={styles.openSub}>
                         Opens {fmtDay(loc.openingDate)}{canOpenChecklist ? ' · ' + pct + '% ready' : ''}
-                        {summary.worksChecklist && late > 0 ? <span style={{ color: 'var(--bad)', fontWeight: 600 }}> · {late} late{loc.unassigned ? ', ' + loc.unassigned + ' unassigned' : ''}</span> : null}
                       </span>
+                      {/* Its own line (Dec 2026), so it never breaks mid-phrase. */}
+                      {summary.worksChecklist && late > 0 ? (
+                        <span style={{ ...styles.openSub, color: 'var(--bad)', fontWeight: 600, whiteSpace: 'nowrap', marginTop: -2 }}>
+                          {late} late{loc.unassigned ? ' · ' + loc.unassigned + ' unassigned' : ''}
+                        </span>
+                      ) : null}
                     </button>
                   );
                 })}
@@ -420,7 +425,7 @@ export default function HomeScreen() {
               <div style={styles.list} data-stagger="">
                 {summary.thisWeek.slice(0, 4).map((e) => (
                   <button key={e.id} data-row="" data-marked={e.mine ? '' : undefined} style={styles.weekRow} onClick={() => navigate(e.to)}>
-                    <span style={styles.weekDay}>{new Date(e.dateTime).toLocaleDateString([], { weekday: 'short', day: 'numeric' })}</span>
+                    <span style={styles.weekDay}>{new Date(e.dateTime).toLocaleDateString('en-US', { weekday: 'short' })} {new Date(e.dateTime).getDate()}</span>
                     <span style={styles.rowText}>
                       <span style={styles.rowTitleOne} title={e.title}>{e.title}</span>
                       {e.where ? <span style={styles.rowSub}>{e.where}</span> : null}

@@ -107,7 +107,7 @@ export default function DirectoryScreen() {
       key: 'expenses',
       badge: hasUncollectedReport(),
       icon: 'barChart',
-      title: 'Expenses & Receipts',
+      title: 'Expenses',
       subtitle: 'Travel and business expenses',
       onClick: () => navigate('/expenses'),
     },
