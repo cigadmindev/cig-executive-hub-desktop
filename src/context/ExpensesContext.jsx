@@ -38,6 +38,9 @@ export function ExpensesProvider({ children }) {
   const { user } = useAuth();
 
   const seesAll = user?.role === 'admin' || user?.job === 'Financials';
+  // Investors read every receipt too (5 Dec 2026), and nothing else of
+  // Finance's - not the reports or the default entities.
+  const readsAll = seesAll || user?.job === 'Investor';
   // The COO also sees the restaurants' and Catering & Events' receipts -
   // never another executive's (10 Oct 2026).
   const seesStores = !seesAll && user?.job === 'COO';
@@ -54,7 +57,7 @@ export function ExpensesProvider({ children }) {
     // an unfiltered listener would simply fail for most accounts. The COO
     // has two - his own, and the store receipts - merged here.
     const base = collection(db, COLLECTION);
-    const queries = seesAll
+    const queries = readsAll
       ? [query(base, orderBy('dateSpent', 'desc'))]
       : [
           query(base, where('submittedByUid', '==', user.uid), orderBy('dateSpent', 'desc')),
@@ -128,7 +131,7 @@ export function ExpensesProvider({ children }) {
     ));
 
     return () => unsubs.forEach((u) => u());
-  }, [user?.uid, seesAll, seesStores]);
+  }, [user?.uid, readsAll, seesStores]);
 
 
   // Daily reports. Only finance and admins can read the collection at all -
@@ -405,6 +408,7 @@ export function ExpensesProvider({ children }) {
       reports,
       seesAll,
       seesStores,
+      readsAll,
       loading,
       submitReceipt,
       editReceipt,
@@ -426,7 +430,7 @@ export function ExpensesProvider({ children }) {
       periods,
       hasUncollectedReport,
     }),
-    [receipts, reports, periods, accounts, entities, myDefaultEntity, defaults, seesAll, seesStores, loading, user?.uid]
+    [receipts, reports, periods, accounts, entities, myDefaultEntity, defaults, seesAll, seesStores, readsAll, loading, user?.uid]
   );
 
   return <ExpensesContext.Provider value={value}>{children}</ExpensesContext.Provider>;

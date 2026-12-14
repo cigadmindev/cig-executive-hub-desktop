@@ -33,11 +33,13 @@ export const JOB_OPTIONS = [
   'Videographer',
   'HR',
   'Real Estate',
+  'Investor',
 ];
 
 // The same list, under the name the event request form uses: ticking a title
 // there loops in whoever holds it.
-export const EVENT_NEEDS_OPTIONS = JOB_OPTIONS;
+// Not investors (5 Dec 2026): they look, they aren't brought in to work events.
+export const EVENT_NEEDS_OPTIONS = JOB_OPTIONS.filter((j) => j !== 'Investor');
 
 
 export function EventRequestsProvider({ children }) {
