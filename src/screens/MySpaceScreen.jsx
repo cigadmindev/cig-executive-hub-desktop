@@ -126,7 +126,7 @@ export default function MySpaceScreen() {
     return (
       <div style={styles.page}>
         <PageHeader back={{ to: '/', label: 'Home' }} title="My space" subtitle={SUBTITLE} />
-        <p className="hub-empty" style={{ maxWidth: 760 }}>My space isn't switched on for your login.</p>
+        <p className="hub-empty">My space isn't switched on for your login.</p>
       </div>
     );
   }

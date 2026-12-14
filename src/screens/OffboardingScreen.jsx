@@ -25,7 +25,7 @@ export default function OffboardingScreen() {
   if (user?.role !== 'admin') {
     return (
       <div style={styles.page}>
-        <PageHeader title="Offboarding" subtitle="Only admins can see this page." />
+        <PageHeader back={{ to: '/profile', label: 'Profile' }} title="Offboarding" subtitle="Only admins can see this page." />
       </div>
     );
   }
@@ -66,7 +66,7 @@ export default function OffboardingScreen() {
 
   return (
     <div style={styles.page}>
-      <PageHeader title="Offboarding" subtitle="What to turn off outside the Hub when someone leaves." />
+      <PageHeader back={{ to: '/profile', label: 'Profile' }} title="Offboarding" subtitle="What to turn off outside the Hub when someone leaves." />
 
       {records.length === 0 ? (
         <p className="hub-empty">Nobody has been deactivated.</p>

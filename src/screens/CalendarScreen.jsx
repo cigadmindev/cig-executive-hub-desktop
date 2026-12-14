@@ -345,7 +345,7 @@ export default function CalendarScreen() {
     <div style={styles.page}>
       <header style={styles.header}>
         <PageHeader
-          title="Calendar"
+          title="Master Calendar"
           subtitle="What's scheduled across your restaurants: events, permits, checklists and time off."
           extras={restaurantMenu}
           actionLabel="+ Add event"

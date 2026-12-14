@@ -149,7 +149,7 @@ export default function AdminUsersScreen() {
   if (currentUser?.role !== 'admin') {
     return (
       <div style={styles.page}>
-        <PageHeader title="Manage Logins" subtitle="Only admins can see this page." />
+        <PageHeader back={{ to: '/profile', label: 'Profile' }} title="Manage Logins" subtitle="Only admins can see this page." />
       </div>
     );
   }
@@ -393,7 +393,7 @@ export default function AdminUsersScreen() {
 
   return (
     <div style={styles.page}>
-      <PageHeader
+      <PageHeader back={{ to: '/profile', label: 'Profile' }}
         title="Manage Logins"
         subtitle="Everyone with a Hub login, what they can see, and turning access on or off."
         actionLabel={tab === 'people' ? '+ New login' : null}

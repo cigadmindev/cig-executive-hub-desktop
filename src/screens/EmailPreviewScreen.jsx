@@ -33,7 +33,7 @@ export default function EmailPreviewScreen() {
   }, [current]);
 
   if (user?.role !== 'admin') {
-    return <div style={styles.page}><PageHeader title="Email preview" subtitle="Only admins can see this page." /></div>;
+    return <div style={styles.page}><PageHeader back={{ to: '/profile', label: 'Profile' }} title="Email preview" subtitle="Only admins can see this page." /></div>;
   }
 
   const item = list.find((l) => l.id === current);
@@ -53,7 +53,7 @@ export default function EmailPreviewScreen() {
 
   return (
     <div style={styles.page}>
-      <PageHeader title="Email preview" subtitle="Every email the Hub sends, exactly as it arrives. Pick one to see who gets it, or send yourself a copy." />
+      <PageHeader back={{ to: '/profile', label: 'Profile' }} title="Email preview" subtitle="Every email the Hub sends, exactly as it arrives. Pick one to see who gets it, or send yourself a copy." />
       <div style={styles.columns}>
         <div style={styles.listCard}>
           {groups.map((g) => (

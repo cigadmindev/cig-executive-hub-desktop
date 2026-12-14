@@ -62,7 +62,7 @@ function RegularSupportView() {
 
   return (
     <div style={styles.page}>
-      <PageHeader title="Support" subtitle="Ask Brenner for help, and see what's new in the Hub." />
+      <PageHeader back={{ to: '/profile', label: 'Profile' }} title="Support" subtitle="Ask Brenner for help, and see what's new in the Hub." />
       <div style={styles.tabRow}>
         <button style={{ ...styles.tab, ...(tab === 'submit' ? styles.tabActive : {}) }} onClick={() => setTab('submit')}>
           Submit a Request
@@ -219,7 +219,7 @@ function AdminSupportView() {
 
   return (
     <div style={styles.page}>
-      <PageHeader title="Support" subtitle="Ask Brenner for help, and see what's new in the Hub." />
+      <PageHeader back={{ to: '/profile', label: 'Profile' }} title="Support" subtitle="Ask Brenner for help, and see what's new in the Hub." />
       <div style={styles.tabRow}>
         <button style={{ ...styles.tab, ...(tab === 'requests' ? styles.tabActive : {}) }} onClick={() => setTab('requests')}>
           Requests {requests.filter((r) => r.status !== 'completed').length > 0 ? `(${requests.filter((r) => r.status !== 'completed').length})` : ''}
