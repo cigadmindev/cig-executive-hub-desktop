@@ -1,6 +1,6 @@
 // Scroll bars show only while something is being scrolled (4 Nov 2026).
 // One listener for the whole app: whatever box scrolls gets .is-scrolling
-// (index.css shows its bar), taken off 900ms after it stops. (Also how the glass knows to stop bending while you scroll.)
+// (index.css shows its bar), taken off 900ms after it stops.
 const timers = new WeakMap();
 
 function onScroll(e) {
