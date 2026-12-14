@@ -472,7 +472,7 @@ export default function ExpensesScreen() {
 
   return (
     <>
-      <RequestPage
+      <RequestPage back={{ to: '/directory', label: 'Directory' }}
         title="Expenses"
         subtitle={
           seesAll
@@ -1086,10 +1086,10 @@ const styles = {
   nowrap: { whiteSpace: 'nowrap', color: 'var(--text-secondary)' },
   muted: { color: 'var(--text-tertiary)', fontSize: 12 },
   warn: { background: 'rgba(232,185,59,0.1)', border: '1px solid rgba(232,185,59,0.35)', color: 'var(--text-primary)', borderRadius: 12, padding: '12px 16px', fontSize: 13, marginBottom: 14 },
-  bar: { display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 20, padding: '14px 18px', marginBottom: 14 },
+  bar: { display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24, padding: '14px 18px', marginBottom: 14 },
   barStats: { display: 'flex', gap: 28, flexWrap: 'wrap' },
   cards: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14, marginBottom: 14 },
-  card: { background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 20, padding: '14px 18px', textAlign: 'left', color: 'var(--text-primary)', fontFamily: 'inherit' },
+  card: { background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24, padding: '14px 18px', textAlign: 'left', color: 'var(--text-primary)', fontFamily: 'inherit' },
   cardButton: { cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'stretch', textAlign: 'left' },
   cardAmber: { borderColor: 'rgba(232,185,59,0.4)' },
   cardActions: { display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '1fr', gap: 8, marginTop: 10 },

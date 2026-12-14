@@ -42,7 +42,7 @@ export default function AccessRequestsScreen() {
   if (!isAdmin) {
     return (
       <div style={{ padding: '40px max(22px, min(48px, 4vw)) 60px' }}>
-        <PageHeader title="Access requests" subtitle="Only admins can see this page." />
+        <PageHeader back={{ to: '/directory', label: 'Directory' }} title="Access requests" subtitle="Only admins can see this page." />
       </div>
     );
   }

@@ -44,7 +44,7 @@ export default function ExecutiveNotesScreen() {
 
   return (
     <div style={styles.page}>
-      <PageHeader title="Executive Notes" subtitle="Notes from executive meetings, for the whole company." />
+      <PageHeader back={{ to: '/directory', label: 'Directory' }} title="Executive Notes" subtitle="Notes from executive meetings, for the whole company." />
 
       {driveUrl && !editing ? (
         <div style={styles.card}>
@@ -119,8 +119,8 @@ export default function ExecutiveNotesScreen() {
 }
 
 const styles = {
-  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 760 },
-  card: { background: 'var(--bg-card)', border: 'none', borderRadius: 20, padding: 20 },
+  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 1180 },
+  card: { background: 'var(--bg-card)', border: 'none', borderRadius: 24, padding: 20 },
   cardText: { fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 },
   label: { display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 },
   input: {

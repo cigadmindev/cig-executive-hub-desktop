@@ -101,7 +101,7 @@ export default function WorkOrdersScreen() {
 
   return (
     <div style={styles.page}>
-      <PageHeader
+      <PageHeader back={{ to: '/directory', label: 'Directory' }}
         title="Signature Directory"
         subtitle="Documents that need signatures: the ones waiting for you, and the ones you sent."
         actionLabel="+ New document"
@@ -446,12 +446,12 @@ const styles = {
   signerName: { flex: 1, fontSize: 13, color: 'var(--text-primary)' },
   signerMeta: { fontSize: 11, color: 'var(--text-tertiary)' },
 
-  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 860 },
+  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 1180 },
   tabRow: { ...segTrack, marginBottom: 20 },
   tab: { ...segItem },
   tabActive: { ...segItemOn },
   hint: { color: 'var(--text-secondary)', fontSize: 13 },
-  card: { background: 'var(--bg-card)', border: 'none', borderRadius: 20, padding: 16, marginBottom: 12 },
+  card: { background: 'var(--bg-card)', border: 'none', borderRadius: 24, padding: 16, marginBottom: 12 },
   cardHeaderRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
   cardTitle: { fontSize: 14, fontWeight: 700 },
   cardMeta: { fontSize: 11, color: 'var(--text-tertiary)' },

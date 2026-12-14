@@ -162,10 +162,10 @@ export default function OffboardingScreen() {
 }
 
 const styles = {
-  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 860 },
+  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 1180 },
   hint: { fontSize: 13, color: 'var(--text-tertiary)' },
 
-  card: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 20, marginBottom: 12, overflow: 'hidden' },
+  card: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 24, marginBottom: 12, overflow: 'hidden' },
   cardOpen: { borderColor: 'rgba(201,162,39,0.4)' },
   cardHead: { display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderBottom: '1px solid var(--border)' },
   name: { fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', margin: 0 },

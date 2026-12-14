@@ -215,7 +215,7 @@ export default function IntegrationRequestsScreen() {
 
   return (
     <div>
-      <RequestPage
+      <RequestPage back={{ to: '/directory', label: 'Directory' }}
         title="Systems Help"
         subtitle={handlesRequests ? 'Everything anyone has asked about Toast, R365 and OpenTable.' : 'Something that needs changing in Toast, R365 or OpenTable — or help with any of them.'}
         actionLabel="+ New request"

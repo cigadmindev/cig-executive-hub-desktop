@@ -77,7 +77,7 @@ export default function AnnouncementsScreen() {
 }
 
 const styles = {
-  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 760 },
+  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 1180 },
   note: { fontSize: 12, color: 'var(--text-secondary)', margin: '0 0 14px' },
   textarea: {
     width: '100%',

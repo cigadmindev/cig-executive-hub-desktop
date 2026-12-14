@@ -339,13 +339,13 @@ function AdminSupportView() {
 }
 
 const styles = {
-  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 860 },
+  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 1180 },
   tabRow: { ...segTrack, marginBottom: 20 },
   tab: { ...segItem },
   tabActive: { ...segItemOn },
   hint: { color: 'var(--text-secondary)', fontSize: 13 },
 
-  form: { background: 'var(--bg-card)', border: 'none', borderRadius: 20, padding: 18 },
+  form: { background: 'var(--bg-card)', border: 'none', borderRadius: 24, padding: 18 },
   label: { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6, marginTop: 12 },
   input: {
     width: '100%',
@@ -362,7 +362,7 @@ const styles = {
   },
   submitButton: { width: '100%', padding: '11px 0', borderRadius: 999, background: 'var(--ink)', color: 'var(--ink-text)', fontWeight: 600, fontSize: 14, marginTop: 16, textTransform: 'none' },
 
-  postCard: { background: 'var(--bg-card)', border: 'none', borderRadius: 20, padding: 16, marginBottom: 12 },
+  postCard: { background: 'var(--bg-card)', border: 'none', borderRadius: 24, padding: 16, marginBottom: 12 },
   postHeaderRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
   postAuthor: { fontSize: 13, fontWeight: 700 },
   postTime: { fontSize: 11, color: 'var(--text-tertiary)' },
@@ -386,7 +386,7 @@ const styles = {
   },
   commentSendButton: { padding: '0 14px', borderRadius: 999, background: 'var(--ink)', color: 'var(--ink-text)', fontWeight: 600, fontSize: 12, textTransform: 'none' },
 
-  requestCard: { background: 'var(--bg-card)', border: 'none', borderRadius: 20, padding: 16, marginBottom: 12 },
+  requestCard: { background: 'var(--bg-card)', border: 'none', borderRadius: 24, padding: 16, marginBottom: 12 },
   requestHeaderRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
   requestSubmitter: { fontSize: 14, fontWeight: 700 },
   urgencyBadge: { fontSize: 10, fontWeight: 700, color: '#FFFFFF', borderRadius: 6, padding: '3px 8px' },

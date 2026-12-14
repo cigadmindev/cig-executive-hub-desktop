@@ -313,9 +313,9 @@ export default function DailyChecklistScreen() {
 }
 
 const styles = {
-  page: { padding: '40px max(22px, min(48px, 4vw)) 60px', maxWidth: 1200 },
+  page: { padding: '40px max(22px, min(48px, 4vw)) 60px', maxWidth: 1180 },
   columns: { display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'flex-start', marginTop: 10 },
-  sheet: { flex: '1 1 600px', minWidth: 0, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 20, padding: '20px 22px' },
+  sheet: { flex: '1 1 600px', minWidth: 0, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24, padding: '20px 22px' },
   side: { flex: '0 1 320px', minWidth: 260, display: 'flex', flexDirection: 'column', gap: 14, position: 'sticky', top: 16 },
   muted: { fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0', lineHeight: 1.5 },
   fields: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, margin: '14px 0' },
@@ -336,7 +336,7 @@ const styles = {
   stamp: { fontSize: 11, color: 'var(--text-tertiary)', marginLeft: 6 },
   link: { background: 'none', border: 'none', color: 'var(--text-tertiary)', fontSize: 11, cursor: 'pointer', marginLeft: 6 },
   ghost: { minHeight: 40, background: 'rgba(var(--paper-rgb), 0.6)', border: '1px solid rgba(var(--ink-rgb), 0.1)', color: 'var(--text-secondary)', borderRadius: 999, padding: '6px 10px', fontSize: 12, cursor: 'pointer' },
-  card: { background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 20, padding: 16 },
+  card: { background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24, padding: 16 },
   big: { fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', margin: 0 },
   bar: { height: 5, background: 'var(--border)', borderRadius: 3, margin: '10px 0' },
   fill: { height: 5, background: 'var(--neon)', borderRadius: 3 },

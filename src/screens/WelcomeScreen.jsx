@@ -128,7 +128,7 @@ export default function WelcomeScreen() {
 
 const styles = {
   page: { minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, background: 'transparent' },
-  card: { width: 'min(420px, 100%)', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 28, padding: 32 },
+  card: { width: 'min(420px, 100%)', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24, padding: 32 },
   brandRow: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 },
   badge: { width: 34, height: 34, borderRadius: 10, background: 'var(--ink)', color: 'var(--ink-text)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 },
   brandName: { fontSize: 15, fontWeight: 600, color: 'var(--text-primary)' },

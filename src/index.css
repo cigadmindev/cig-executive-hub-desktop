@@ -823,9 +823,14 @@ button[data-primary]:active:not(:disabled) {
   text-align: center;
   font-size: 15px;
   color: var(--text-tertiary);
-  background: rgba(var(--paper-rgb), 0.5);
-  border: 1px dashed rgba(var(--ink-rgb), 0.12);
-  border-radius: 20px;
+  /* The same glass card as an empty list (Dec 2026), so "nothing here"
+     looks the same on every page. */
+  background: var(--bg-card);
+  border: 1px solid var(--glass-edge);
+  border-radius: 24px;
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }
 
 

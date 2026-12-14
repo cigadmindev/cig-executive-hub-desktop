@@ -44,7 +44,7 @@ export default function IntegrationsScreen() {
 }
 
 const styles = {
-  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 980 },
+  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 1180 },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 14 },
   card: {
     display: 'flex',

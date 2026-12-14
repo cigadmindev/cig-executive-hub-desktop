@@ -324,11 +324,11 @@ const styles = {
   helpLabel: { fontSize: 12, fontWeight: 700, letterSpacing: 0, textTransform: 'none', color: 'var(--text-tertiary)', margin: '14px 16px 4px' },
   helpSub: { display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 },
   helpArrow: { fontSize: 16, color: 'var(--text-secondary)', marginLeft: 10 },
-  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 980 },
+  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 1180 },
   // Two columns on a computer, one on a phone (17 Oct 2026).
   columns: { display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' },
   column: { flex: '1 1 360px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 },
-  card: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 20, padding: 18 },
+  card: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 24, padding: 18 },
   hero: { display: 'flex', alignItems: 'center', gap: 16 },
   avatar: { width: 64, height: 64, borderRadius: 32, flexShrink: 0, background: 'var(--accent)', color: '#FFFFFF', fontSize: 24, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' },
   heroText: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 },
@@ -396,7 +396,7 @@ const styles = {
     fontWeight: 600,
     cursor: 'pointer',
   },
-  menuCard: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 20, marginBottom: 18, overflow: 'hidden' },
+  menuCard: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 24, marginBottom: 18, overflow: 'hidden' },
   menuItem: {
     display: 'flex',
     alignItems: 'center',

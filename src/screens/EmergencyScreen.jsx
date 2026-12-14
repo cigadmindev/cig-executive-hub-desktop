@@ -193,7 +193,7 @@ export default function EmergencyScreen() {
 
   return (
     <div style={styles.page}>
-      <PageHeader title="Emergency Procedures" subtitle="Guests and staff come first, every time. Always call your direct supervisor." />
+      <PageHeader back={{ to: '/directory', label: 'Directory' }} title="Emergency Procedures" subtitle="Guests and staff come first, every time. Always call your direct supervisor." />
 
       <div style={styles.list}>
         {SITUATIONS.map((s) => {
@@ -261,7 +261,7 @@ export default function EmergencyScreen() {
 }
 
 const styles = {
-  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 820 },
+  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 1180 },
 
   list: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 24, overflow: 'hidden' },
   item: { borderBottom: '1px solid var(--border)' },

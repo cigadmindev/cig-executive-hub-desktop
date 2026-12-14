@@ -1392,7 +1392,7 @@ export default function OpeningChecklistScreen() {
 
 const styles = {
   // ---- Summary card, section list, filters (17 Oct 2026) ----
-  summaryCard: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 20, marginBottom: 16, overflow: 'hidden' },
+  summaryCard: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 24, marginBottom: 16, overflow: 'hidden' },
   seg: { ...segTrack, padding: 3, marginRight: 4, flexShrink: 0 },
   segBtn: { ...segItem, minHeight: 28, height: 28, fontSize: 12.5, padding: '0 11px' },
   segOn: { ...segItemOn },
@@ -1442,7 +1442,7 @@ const styles = {
 
   layout: { display: 'grid', gridTemplateColumns: '230px minmax(0, 1fr)', gap: 16, alignItems: 'start' },
   layoutNarrow: { display: 'flex', flexDirection: 'column', gap: 10 },
-  nav: { position: 'sticky', top: 12, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 20, padding: 8 },
+  nav: { position: 'sticky', top: 12, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24, padding: 8 },
   navGroup: { fontSize: 12.5, fontWeight: 700, letterSpacing: 0, textTransform: 'none', color: 'var(--text-tertiary)', margin: 0, padding: '12px 10px 6px' },
   navItem: { width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 10px', borderRadius: 8, background: 'none', border: 'none', color: 'var(--text-secondary)', fontSize: 13, fontWeight: 600, textAlign: 'left', cursor: 'pointer', textTransform: 'none', fontFamily: 'inherit' },
   navItemOn: { background: 'rgba(10,126,164,0.1)', color: 'var(--neon)' },
@@ -1455,7 +1455,7 @@ const styles = {
   navChipOn: { borderColor: 'var(--neon)', color: 'var(--neon)' },
   navChipCount: { fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 700 },
 
-  listCard: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 20, overflow: 'hidden', minWidth: 0 },
+  listCard: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 24, overflow: 'hidden', minWidth: 0 },
   filters: { display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', padding: '12px 14px', borderBottom: '1px solid var(--border)' },
   showBtn: { display: 'inline-flex', alignItems: 'center', gap: 6, height: 34, padding: '0 12px', borderRadius: 999, border: '1px solid rgba(var(--ink-rgb), 0.1)', background: 'rgba(var(--paper-rgb), 0.6)', color: 'var(--text-secondary)', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', textTransform: 'none', whiteSpace: 'nowrap' },
   showVal: { color: 'var(--text-primary)', fontWeight: 700 },
@@ -1488,7 +1488,7 @@ const styles = {
   waitingPill: { fontSize: 12, fontWeight: 700, letterSpacing: 0, textTransform: 'none', color: 'var(--warn)', background: 'rgba(232,185,59,0.14)', borderRadius: 6, padding: '3px 7px', whiteSpace: 'nowrap' },
   page: { padding: '40px max(22px, min(48px, 4vw))' },
   searchHint: { fontSize: 12, color: 'var(--text-secondary)', margin: '0 0 16px' },
-  section: { background: 'var(--bg-card)', border: 'none', borderRadius: 20, padding: 18, marginBottom: 16 },
+  section: { background: 'var(--bg-card)', border: 'none', borderRadius: 24, padding: 18, marginBottom: 16 },
   modalBackdrop: { ...modalBackdrop, zIndex: 100 },
   modalCard: { padding: 24, ...modalSurface, width: 'min(480px, 100%)' },
   modalTitle: { fontSize: 21, fontWeight: 700, textTransform: 'none', letterSpacing: -0.4, color: 'var(--text-primary)', margin: '0 0 4px' },
@@ -1515,7 +1515,7 @@ const styles = {
   },
   // Sits below the fields inside an open item. Visible only to admins, the
   // COO and the beverage manager.
-  mineOnlyNote: { fontSize: 13, color: 'var(--text-secondary)', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 20, padding: '12px 16px', margin: '0 0 16px' },
+  mineOnlyNote: { fontSize: 13, color: 'var(--text-secondary)', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24, padding: '12px 16px', margin: '0 0 16px' },
   printIcon: { width: 40, height: 40, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, background: 'rgba(var(--paper-rgb), 0.6)', border: '1px solid rgba(var(--ink-rgb), 0.1)', color: 'var(--text-secondary)', cursor: 'pointer', padding: 0, flexShrink: 0 },
   printButton: { display: 'inline-flex', alignItems: 'center', gap: 7, height: 40, padding: '0 14px', borderRadius: 999, background: 'rgba(var(--paper-rgb), 0.6)', border: '1px solid rgba(var(--ink-rgb), 0.1)', color: 'var(--text-secondary)', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', textTransform: 'none', fontFamily: 'inherit' },
   checkAreaButton: { marginTop: 10, background: 'rgba(var(--paper-rgb), 0.6)', border: '1px solid rgba(var(--ink-rgb), 0.1)', color: 'var(--text-secondary)', borderRadius: 999, padding: '9px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer', textTransform: 'none' },

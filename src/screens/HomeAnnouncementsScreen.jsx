@@ -233,11 +233,11 @@ export default function HomeAnnouncementsScreen() {
 }
 
 const styles = {
-  page: { padding: '40px max(22px, min(48px, 4vw)) 60px', maxWidth: 1000 },
+  page: { padding: '40px max(22px, min(48px, 4vw)) 60px', maxWidth: 1180 },
   columns: { display: 'flex', gap: 28, flexWrap: 'wrap', marginTop: 12 },
   step: { fontSize: 17, fontWeight: 700, letterSpacing: -0.2, color: 'var(--text-primary)', margin: '22px 0 10px' },
   scopes: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 },
-  scope: { textAlign: 'left', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 20, padding: 14, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 2 },
+  scope: { textAlign: 'left', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24, padding: 14, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 2 },
   scopeOn: { borderColor: 'var(--neon)', background: 'var(--accent-soft)' },
   scopeTitle: { fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' },
   scopeSub: { fontSize: 12, color: 'var(--text-secondary)' },
@@ -247,7 +247,7 @@ const styles = {
   pin: { background: 'rgba(var(--paper-rgb), 0.6)', border: '1px solid rgba(var(--ink-rgb), 0.1)', color: 'var(--text-secondary)', borderRadius: 999, padding: '8px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer' },
   pinOn: { borderColor: 'var(--neon)', color: 'var(--neon)' },
   postButton: { marginTop: 24, background: 'var(--ink)', color: 'var(--ink-text)', border: 'none', borderRadius: 999, padding: '11px 20px', fontWeight: 600, fontSize: 14, cursor: 'pointer' },
-  whereCard: { background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 20, padding: '14px 16px' },
+  whereCard: { background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24, padding: '14px 16px' },
   switch: { position: 'relative', width: 40, height: 23, borderRadius: 12, border: 'none', background: 'var(--border-strong)', cursor: 'pointer', flexShrink: 0 },
   switchOn: { background: 'var(--neon)' },
   knob: { position: 'absolute', top: 3, left: 3, width: 17, height: 17, borderRadius: 9, background: 'var(--surface)', boxShadow: '0 1px 3px rgba(30,40,60,0.3)', transition: 'left .15s' },

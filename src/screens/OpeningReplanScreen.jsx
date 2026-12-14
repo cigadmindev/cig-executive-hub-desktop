@@ -168,7 +168,7 @@ const styles = {
   page: { padding: '40px max(22px, min(48px, 4vw)) 60px', maxWidth: 1180, display: 'flex', flexDirection: 'column', gap: 16 },
   muted: { margin: 0, fontSize: 12.5, color: 'var(--text-tertiary)', lineHeight: 1.5 },
   cards: { display: 'grid', gap: 10 },
-  card: { textAlign: 'left', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 20, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 5, cursor: 'pointer', color: 'var(--text-primary)', fontFamily: 'inherit', textTransform: 'none', minWidth: 0 },
+  card: { textAlign: 'left', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 5, cursor: 'pointer', color: 'var(--text-primary)', fontFamily: 'inherit', textTransform: 'none', minWidth: 0 },
   cardOn: { borderColor: 'var(--neon)', boxShadow: 'inset 0 0 0 1px var(--neon)' },
   cardTitle: { fontSize: 13.5, marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
   row: { display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, color: 'var(--text-tertiary)' },

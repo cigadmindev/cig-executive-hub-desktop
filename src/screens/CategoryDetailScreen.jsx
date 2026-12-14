@@ -189,7 +189,7 @@ export default function CategoryDetailScreen() {
 }
 
 const styles = {
-  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 760 },
+  page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 1180 },
   itemsList: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 24, padding: '8px 12px', overflow: 'hidden' },
   rowWrap: { borderTop: '1px solid var(--border)' },
   rowLine: { display: 'flex', alignItems: 'center' },

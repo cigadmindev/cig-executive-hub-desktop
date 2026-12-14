@@ -72,7 +72,7 @@ export default function PreOpeningDocsScreen() {
         {state.loading ? <SkeletonRows rows={3} padding="10px 0" /> : null}
         {state.error ? <p style={styles.muted}>{state.error}</p> : null}
         {!state.loading && !state.error && state.files.length === 0 ? (
-          <p style={styles.muted}>Nothing here yet. Add the first blank form with + Add document.</p>
+          <p style={{ padding: '28px 16px', margin: 0, textAlign: 'center', fontSize: 15, color: 'var(--text-tertiary)' }}>Nothing here yet. Add the first blank form with + Add document.</p>
         ) : null}
         {state.files.map((f, i) => (
           <a key={f.id} href={f.url} target="_blank" rel="noreferrer" style={{ ...styles.row, ...(i === 0 ? { borderTop: 'none' } : {}) }}>
@@ -88,8 +88,8 @@ export default function PreOpeningDocsScreen() {
 }
 
 const styles = {
-  page: { padding: '40px max(22px, min(48px, 4vw)) 60px', maxWidth: 900 },
-  card: { background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 20, padding: '6px 0', marginTop: 10 },
+  page: { padding: '40px max(22px, min(48px, 4vw)) 60px', maxWidth: 1180 },
+  card: { background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24, padding: '6px 0', marginTop: 10 },
   row: { display: 'flex', alignItems: 'center', gap: 12, padding: '12px 18px', borderTop: '1px solid var(--border)', color: 'var(--text-primary)', textDecoration: 'none' },
   icon: { width: 34, height: 34, borderRadius: 17, background: 'rgba(10,126,164,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   name: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },

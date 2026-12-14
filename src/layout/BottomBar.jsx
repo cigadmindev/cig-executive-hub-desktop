@@ -40,8 +40,9 @@ const ROUTE_GROUPS = {
   directory: [
     '/directory', '/availability', '/work-orders', '/announcements', '/executive-notes',
     '/access-requests', '/device-requests', '/catering', '/expenses',
+    '/integration-requests', '/hr', '/emergency', '/pre-opening-documents', '/wares-inventory',
   ],
-  profile: ['/profile', '/support', '/admin/users'],
+  profile: ['/profile', '/support', '/admin', '/my-space'],
 };
 
 function activeKey(pathname) {

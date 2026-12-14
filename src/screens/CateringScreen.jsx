@@ -342,7 +342,7 @@ export default function CateringScreen() {
 
   return (
     <div>
-      <RequestPage
+      <RequestPage back={{ to: '/directory', label: 'Directory' }}
         title="Catering"
         subtitle="Catering orders and private events. Catering & Events claims and handles each one."
         header={

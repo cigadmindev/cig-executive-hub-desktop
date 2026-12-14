@@ -120,7 +120,7 @@ function CompareTable() {
 }
 
 const styles = {
-  wrap: { background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 20, padding: 18, marginBottom: 20 },
+  wrap: { background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24, padding: 18, marginBottom: 20 },
   title: { fontSize: 16, fontWeight: 800, margin: 0, color: 'var(--text-primary)' },
   note: { fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 14px', lineHeight: 1.5 },
   scroll: { overflowX: 'auto' },
@@ -394,14 +394,14 @@ const ws = {
   tab: { ...segItem },
   tabOn: { ...segItemOn },
   layout: { display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'flex-start' },
-  nav: { flex: '1 1 240px', maxWidth: 280, background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 20, padding: 8, display: 'flex', flexDirection: 'column' },
+  nav: { flex: '1 1 240px', maxWidth: 280, background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 24, padding: 8, display: 'flex', flexDirection: 'column' },
   input: { fontFamily: 'inherit', fontSize: 13.5, background: 'var(--bg-inset)', border: '1px solid var(--border)', borderRadius: 8, padding: '9px 10px', color: 'var(--text-primary)' },
   jobBtn: { fontFamily: 'inherit', fontSize: 13.5, display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 10px', minHeight: 40, borderRadius: 8, border: 'none', background: 'none', color: 'var(--text-primary)', cursor: 'pointer' },
   jobBtnOn: { background: 'rgba(10,126,164,0.14)', color: 'var(--neon)', fontWeight: 700 },
   main: { flex: '999 1 560px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 },
-  card: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 20, padding: '18px 20px', display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center' },
+  card: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 24, padding: '18px 20px', display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center' },
   h2: { fontSize: 20, fontWeight: 800, margin: 0, color: 'var(--text-primary)' },
-  section: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 20, padding: '6px 20px 10px', marginBottom: 0 },
+  section: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 24, padding: '6px 20px 10px', marginBottom: 0 },
   kicker: { fontSize: 12, fontWeight: 700, letterSpacing: 0, textTransform: 'none', color: 'var(--text-tertiary)', margin: '12px 0 6px' },
   row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: '11px 0', borderTop: '1px solid var(--border)' },
   rowText: { flex: '1 1 280px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 },

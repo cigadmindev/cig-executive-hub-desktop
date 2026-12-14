@@ -768,7 +768,7 @@ const styles = {
   overdueItemTitle: { flex: 1, fontSize: 13, color: 'var(--text-primary)' },
   overdueItemLabel: { fontSize: 11, color: 'var(--danger)' },
   hint: { color: 'var(--text-secondary)', fontSize: 13 },
-  menuButton: { display: 'flex', alignItems: 'center', gap: 8, height: 40, padding: '0 14px', borderRadius: 20, border: '1px solid var(--border-strong)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', textTransform: 'none', fontFamily: 'inherit' },
+  menuButton: { display: 'flex', alignItems: 'center', gap: 8, height: 40, padding: '0 14px', borderRadius: 24, border: '1px solid var(--border-strong)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', textTransform: 'none', fontFamily: 'inherit' },
   menuCatch: { position: 'fixed', inset: 0, zIndex: 40 },
   menu: { position: 'absolute', top: 46, right: 0, width: 270, zIndex: 41, background: 'var(--bg-elevated)', border: '1px solid var(--border-strong)', borderRadius: 12, padding: 6, display: 'flex', flexDirection: 'column', boxShadow: '0 12px 32px rgba(20,24,32,0.28)' },
   menuItem: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, padding: '0 10px', borderRadius: 8, border: 'none', background: 'none', color: 'var(--text-primary)', fontSize: 13, fontWeight: 600, cursor: 'pointer', textAlign: 'left', textTransform: 'none', fontFamily: 'inherit' },

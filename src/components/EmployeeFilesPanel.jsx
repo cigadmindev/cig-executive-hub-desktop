@@ -142,7 +142,7 @@ export default function EmployeeFilesPanel({ locationId, locationName, notify })
 
 const btn = { height: 32, padding: '0 12px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', textTransform: 'none', whiteSpace: 'nowrap' };
 const styles = {
-  card: { background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 20, padding: 16, marginTop: 22, display: 'flex', flexDirection: 'column', gap: 12 },
+  card: { background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24, padding: 16, marginTop: 22, display: 'flex', flexDirection: 'column', gap: 12 },
   head: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
   title: { margin: 0, fontSize: 15, fontWeight: 800, textTransform: 'none', letterSpacing: 0 },
   muted: { margin: '4px 0 0', fontSize: 12.5, color: 'var(--text-tertiary)', lineHeight: 1.5 },

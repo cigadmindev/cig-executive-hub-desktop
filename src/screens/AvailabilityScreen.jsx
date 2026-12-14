@@ -255,7 +255,7 @@ export default function AvailabilityScreen() {
 
   return (
     <div style={styles.page}>
-      <PageHeader
+      <PageHeader back={{ to: '/directory', label: 'Directory' }}
         title="Availability"
         subtitle={`Your usual hours and ${away ? 'when you\'re unavailable' : 'your time off'}${seesTeam ? ', and your team\'s' : ''}.`}
         actionLabel={isNarrow ? (away ? '+ Dates' : '+ Time off') : away ? '+ Add unavailable dates' : '+ Request time off'}
@@ -444,8 +444,8 @@ export default function AvailabilityScreen() {
 }
 
 const styles = {
-  page: { padding: '40px max(22px, min(48px, 4vw)) 60px', maxWidth: 1100 },
-  card: { background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 20, padding: 18, marginBottom: 16 },
+  page: { padding: '40px max(22px, min(48px, 4vw)) 60px', maxWidth: 1180 },
+  card: { background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24, padding: 18, marginBottom: 16 },
   cardTitle: { fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 4px' },
   note: { fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 10px', lineHeight: 1.5 },
   twoCol: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 },

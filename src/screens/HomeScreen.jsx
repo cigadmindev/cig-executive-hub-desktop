@@ -470,7 +470,7 @@ const ACTIONS = ['Decide', 'Claim', 'Sign', 'Answer', 'Download'];
 
 
 const glass = {
-  background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 28, boxShadow: 'var(--shadow-md)',
+  background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 24, boxShadow: 'var(--shadow-md)',
 };
 const styles = {
   restList: { display: 'flex', flexDirection: 'column', marginTop: 4 },

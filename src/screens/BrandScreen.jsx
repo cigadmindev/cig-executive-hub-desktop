@@ -311,7 +311,7 @@ export default function BrandScreen() {
 
 const styles = {
   page: { padding: '40px max(22px, min(48px, 4vw))', maxWidth: 1180 },
-  addForm: { background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 20, padding: 16, marginBottom: 16 },
+  addForm: { background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 24, padding: 16, marginBottom: 16 },
   input: {
     width: '100%',
     padding: '9px 12px',

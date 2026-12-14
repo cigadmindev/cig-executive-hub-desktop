@@ -175,7 +175,7 @@ export default function TempLog({ record, list, canEdit, setCell, setTasted, isT
 }
 
 const styles = {
-  card: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 20, overflow: 'hidden' },
+  card: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 24, overflow: 'hidden' },
   grid: { display: 'grid', fontSize: 12.5 },
   head: { padding: '9px 8px', fontSize: 12.5, fontWeight: 700, letterSpacing: 0, textTransform: 'none', color: 'var(--text-tertiary)', borderBottom: '1px solid var(--border-strong)', display: 'flex', flexDirection: 'column', gap: 2 },
   headNow: { color: 'var(--neon)' },

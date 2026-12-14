@@ -384,7 +384,7 @@ const styles = {
   statNum: { fontSize: 32, fontWeight: 800, letterSpacing: -0.8, lineHeight: 1.05 },
   statLabel: { fontSize: 13.5, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'none', letterSpacing: 0 },
 
-  card: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 20, overflow: 'hidden' },
+  card: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 24, overflow: 'hidden' },
   cardHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--border)' },
   cardTitle: { fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' },
   textButton: { background: 'none', border: 'none', padding: '6px 0', color: 'var(--text-secondary)', fontSize: 12, fontWeight: 600, cursor: 'pointer' },

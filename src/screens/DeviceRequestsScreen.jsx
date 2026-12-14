@@ -208,7 +208,7 @@ export default function DeviceRequestsScreen() {
 
   return (
     <>
-      <RequestPage
+      <RequestPage back={{ to: '/directory', label: 'Directory' }}
         title="Device requests"
         subtitle="Ask for a laptop, tablet or phone. The COO decides, and you're emailed each step."
         actionLabel="+ New request"
