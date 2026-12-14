@@ -50,7 +50,7 @@ function drawMap(w, h, r) {
   const img = ctx.createImageData(W, H);
   const hw = w / 2, hh = h / 2;
   const rr = Math.min(r, hw, hh);
-  const bevel = Math.max(12, Math.min(48, Math.min(w, h) * 0.26));
+  const bevel = Math.max(8, Math.min(26, Math.min(w, h) * 0.14));
   for (let j = 0; j < H; j++) {
     for (let i = 0; i < W; i++) {
       const x = (i + 0.5) / s - hw;
@@ -95,7 +95,7 @@ function filterFor(w, h, r) {
   f.setAttribute('primitiveUnits', 'userSpaceOnUse');
   f.setAttribute('color-interpolation-filters', 'sRGB');
   // Bigger panes bend a little more, so the effect reads at any size.
-  const base = Math.max(22, Math.min(52, Math.min(w, h) * 0.28));
+  const base = Math.max(14, Math.min(30, Math.min(w, h) * 0.16));
   const pass = (scale, row, name) =>
     `<feDisplacementMap in="s" in2="m" scale="${scale.toFixed(1)}" xChannelSelector="R" yChannelSelector="G" result="d${name}"></feDisplacementMap>` +
     `<feColorMatrix in="d${name}" type="matrix" values="${row}" result="${name}"></feColorMatrix>`;

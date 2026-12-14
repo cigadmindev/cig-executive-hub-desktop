@@ -10,6 +10,7 @@ import { fmtTime } from '../lib/dates';
 import { calendarLink } from '../hooks/useHomeSummary';
 import { segTrack, segItem, segItemOn } from '../theme/segmented';
 import { useIsNarrow } from '../hooks/useIsNarrow';
+import { PANEL_W, claimDock, holdsDock, releaseDock, resizePage, isPushed, dockLeft as measureDock } from '../lib/dock';
 
 // Everything you have been told, everything you have done, and what everyone
 // else has been up to.
@@ -49,15 +50,40 @@ export default function NotificationsPanel({ onClose }) {
   // Dec 2026: the same panel as the Hub Guide - beside the sidebar on a
   // computer, a sheet from the bottom on a phone (the bar steps aside) - so
   // the two look like one family instead of a pop-up of its own.
-  const sidebar = typeof document !== 'undefined' ? document.querySelector('[data-hub-sidebar]') : null;
-  const dockLeft = sidebar ? Math.round(sidebar.getBoundingClientRect().right) + 14 : 92;
+  // On a computer it shares the dock with the Guide (src/lib/dock.js): opening
+  // it closes the Guide and keeps the room the page already made; otherwise
+  // the page makes room first, then the panel slides out.
+  const [dockLeft] = useState(() => (typeof document !== 'undefined' ? measureDock() : 92));
+  const [shown, setShown] = useState(isNarrow);
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute('data-sheet-open', '');
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
-    return () => { root.removeAttribute('data-sheet-open'); window.removeEventListener('keydown', onKey); };
-  }, [onClose]);
+    let cancel = () => {};
+    let onDock = null;
+    if (!isNarrow) {
+      const hadRoom = isPushed();
+      claimDock('notifications');
+      onDock = (e) => { if (e.detail?.who !== 'notifications') onClose(); };
+      window.addEventListener('hub:dock', onDock);
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (hadRoom) setShown(true);
+      else cancel = resizePage(true, () => setShown(true), { animate: !reduce });
+    }
+    return () => {
+      root.removeAttribute('data-sheet-open');
+      window.removeEventListener('keydown', onKey);
+      if (onDock) window.removeEventListener('hub:dock', onDock);
+      cancel();
+      // Give the room back only if nobody else has taken the dock.
+      if (!isNarrow && holdsDock('notifications')) {
+        releaseDock('notifications');
+        resizePage(false);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // A location's restaurant, so a sign-off links to the checklist it is on
   // rather than dropping someone on the calendar to find it.
@@ -108,13 +134,13 @@ export default function NotificationsPanel({ onClose }) {
 
   return (
     <>
-      <div style={isNarrow ? styles.scrimNarrow : styles.scrim} onClick={onClose} aria-hidden="true" />
+      {isNarrow ? <div style={styles.scrimNarrow} onClick={onClose} aria-hidden="true" /> : null}
       <section
         aria-label="Notifications"
         className={isNarrow ? 'hub-notif-sheet' : 'hub-notif-panel'}
         data-guide-panel=""
         data-sheet={isNarrow ? '' : undefined}
-        style={isNarrow ? { ...styles.panel, ...styles.panelNarrow } : { ...styles.panel, left: dockLeft }}
+        style={isNarrow ? { ...styles.panel, ...styles.panelNarrow } : { ...styles.panel, left: dockLeft, width: PANEL_W, ...(shown ? {} : { visibility: 'hidden', animation: 'none' }) }}
       >
         {isNarrow ? (
           <button style={styles.grabber} onClick={onClose} aria-label="Close notifications"><span style={styles.grabberBar} /></button>
@@ -243,7 +269,7 @@ const styles = {
   // Glass (Nov 2026): a sheet down the right-hand side, like the Mac's
   // Notification Centre - full height, so more fits without scrolling.
   // Like the Hub Guide: no frosted shade on a computer, just a click-away.
-  scrim: { position: 'fixed', inset: 0, zIndex: 295, background: 'rgba(20,24,32,0.06)' },
+  scrim: { position: 'fixed', inset: 0, zIndex: 295, background: 'transparent' },
   scrimNarrow: { position: 'fixed', inset: 0, zIndex: 295, background: 'rgba(20,24,32,0.12)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)', animation: 'hubFade 0.25s ease' },
   // The edge and its highlight follow the theme (Nov 2026): a bright rim in
   // light mode, a faint one in dark instead of a hard white line.

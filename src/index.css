@@ -947,7 +947,7 @@ html.lens [style*="var(--bg-sidebar)"],
 html.lens [data-liquid] {
   /* --lens: this pane's own bending filter (src/lib/liquidGlass.js). Until
      it's made, the pane is frosted as usual. */
-  backdrop-filter: var(--lens, blur(0px)) saturate(175%) brightness(1.05);
+  backdrop-filter: var(--lens, blur(0px)) blur(5px) saturate(175%) brightness(1.05);
 }
 html.lens [style*="var(--bg-card)"] [style*="var(--bg-card)"],
 html.lens [style*="var(--bg-sidebar)"] [style*="var(--bg-card)"] {

@@ -216,7 +216,7 @@ export default function AppLayout({ children }) {
             </div>
             {profileNeedsAttention ? <span style={styles.navDot} /> : null}
             </NavLink>
-            <NotificationsBell onClick={() => setNotifOpen(true)} />
+            <NotificationsBell onClick={() => setNotifOpen((o) => !o)} />
           </div>
         </div>
       </div>
@@ -248,7 +248,7 @@ export default function AppLayout({ children }) {
             byBrand={summary.byBrand}
             worksChecklist={summary.worksChecklist}
             dots={{ home: anyEventNeedsMyJob, messages: unreadCount > 0, calendar: anyCalendarUnseen, directory: directoryNeedsAttention, profile: profileNeedsAttention }}
-            onBell={() => setNotifOpen(true)}
+            onBell={() => setNotifOpen((o) => !o)}
           />
         </div>
       ) : (

@@ -23,6 +23,7 @@ import { useEventRequests } from '../context/EventRequestsContext';
 import { useAccessRequests } from '../context/AccessRequestsContext';
 import { atLeast } from '../data/accessMatrix';
 import { useIsNarrow } from '../hooks/useIsNarrow';
+import { PANEL_W, claimDock, holdsDock, releaseDock, resizePage, isPushed, dockLeft as measureDock } from '../lib/dock';
 
 // The Hub Guide (Nov 2026): the glowing orb. Since Dec 2026 (Round 1) it
 // lives in the sidebar on a computer and in the page header on a phone
@@ -154,12 +155,13 @@ function GuideInner() {
     const toggle = () => setOpen((o) => !o);
     window.addEventListener('hub:guide-open', openIt);
     window.addEventListener('hub:guide-toggle', toggle);
-    return () => { window.removeEventListener('hub:guide-open', openIt); window.removeEventListener('hub:guide-toggle', toggle); };
+    const onDock = (e) => { if (e.detail?.who !== 'guide') setOpen(false); };
+    window.addEventListener('hub:dock', onDock);
+    return () => { window.removeEventListener('hub:guide-open', openIt); window.removeEventListener('hub:guide-toggle', toggle); window.removeEventListener('hub:dock', onDock); };
   }, []);
 
   // Where the panel sits on a computer: right beside the sidebar.
   const [dockLeft, setDockLeft] = useState(92);
-  const PANEL_W = 400;
   // The orb's trip between its home (sidebar or header) and the panel.
   const [flight, setFlight] = useState(null); // { from, to, opening, id }
   const [headOrbShown, setHeadOrbShown] = useState(false);
@@ -186,71 +188,52 @@ function GuideInner() {
     }
 
     // On a computer (smoothed Dec 2026, order set by Brenner): the page
-    // makes room FIRST - it takes its narrower width while held still, then
-    // slides over - and only once it has settled does the panel slide out and
-    // the orb fly in. Closing runs backwards: panel and orb first, then the
-    // page takes its room back. Re-laying out the glass page is the slow step,
-    // so it always happens while nothing else is moving.
+    // makes room first (src/lib/dock.js), then the panel slides out and the
+    // orb flies in. Closing runs backwards. If Notifications already has the
+    // room, the Guide takes it over without the page moving.
     const home = [...document.querySelectorAll('[data-guide-orb]')].find((el) => el.offsetParent !== null);
     const homeRect = home?.getBoundingClientRect();
-    const sidebar = document.querySelector('[data-hub-sidebar]');
-    const left = sidebar ? Math.round(sidebar.getBoundingClientRect().right) + 14 : 92;
-    const content = document.querySelector('[data-hub-content]');
-    const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
-    const push = PANEL_W + 14;
+    const left = measureDock();
     const panelOrb = { x: left + 17, y: 29, s: 40 };
     const homeOrb = homeRect ? { x: homeRect.left, y: homeRect.top, s: homeRect.width } : null;
     const moving = !reduce && !first;
-    const PAGE_MS = 380;
-    let timer = 0, raf = 0;
+    let cancel = () => {};
+    let timer = 0;
 
-    // Change the page's width while holding it where it was, then (two
-    // frames later, after the slow paint) let it slide to its new place.
-    const resizePage = (on, then) => {
-      const before = content?.getBoundingClientRect().left ?? 0;
-      root.style.setProperty('--guide-push', on ? push + 'px' : '0px');
-      const shift = content ? before - content.getBoundingClientRect().left : 0;
-      if (!content || !shift) { then(); return; }
-      content.style.transform = `translateX(${shift}px)`;
-      raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => {
-        content.style.transform = '';
-        content.animate([{ transform: `translateX(${shift}px)` }, { transform: 'none' }], { duration: PAGE_MS, easing: ease });
-        timer = setTimeout(then, PAGE_MS - 60);
-      }); });
+    const showPanel = () => {
+      root.setAttribute('data-guide-orb-away', '');
+      setPanelShown(true);
+      if (moving && homeOrb) setFlight({ from: homeOrb, to: panelOrb, opening: true, id: Date.now() });
+      else setHeadOrbShown(true);
     };
 
     if (open) {
       root.setAttribute('data-guide-open', '');
-      root.setAttribute('data-guide-orb-away', '');
       setDockLeft(left);
-      if (!moving) {
-        root.style.setProperty('--guide-push', push + 'px');
-        setPanelShown(true);
-        setHeadOrbShown(true);
+      const hadRoom = isPushed();
+      claimDock('guide');
+      if (hadRoom || !moving) {
+        if (!hadRoom) resizePage(true, () => {}, { animate: false });
+        showPanel();
       } else {
         // The orb stays home until the page has made room.
         root.removeAttribute('data-guide-orb-away');
-        resizePage(true, () => {
-          root.setAttribute('data-guide-orb-away', '');
-          setPanelShown(true);
-          if (homeOrb) setFlight({ from: homeOrb, to: panelOrb, opening: true, id: Date.now() });
-          else setHeadOrbShown(true);
-        });
+        cancel = resizePage(true, showPanel);
       }
     } else {
       root.removeAttribute('data-guide-open');
       setPanelShown(false);
       setHeadOrbShown(false);
-      if (!moving) {
-        root.removeAttribute('data-guide-orb-away');
-        root.style.setProperty('--guide-push', '0px');
-      } else {
-        if (homeOrb) setFlight({ from: panelOrb, to: homeOrb, opening: false, id: Date.now() });
-        else root.removeAttribute('data-guide-orb-away');
-        timer = setTimeout(() => resizePage(false, () => {}), 420);
+      const keepRoom = !holdsDock('guide'); // Notifications took over
+      releaseDock('guide');
+      if (moving && homeOrb) setFlight({ from: panelOrb, to: homeOrb, opening: false, id: Date.now() });
+      else root.removeAttribute('data-guide-orb-away');
+      if (!keepRoom && !first) {
+        if (moving) timer = setTimeout(() => { if (!root.getAttribute('data-dock')) cancel = resizePage(false); }, 420);
+        else resizePage(false, () => {}, { animate: false });
       }
     }
-    return () => { clearTimeout(timer); cancelAnimationFrame(raf); };
+    return () => { clearTimeout(timer); cancel(); };
   }, [open, isNarrow]);
 
   // The trip itself (smoothed Dec 2026): one element drawn where the orb
