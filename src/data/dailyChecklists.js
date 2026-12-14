@@ -14,7 +14,7 @@
 
 // Which lists each location runs, in the order they show. Kept in step with
 // LISTS in functions/dailyChecklists.js.
-const LISTS_AT = {
+export const LISTS_AT = {
   // Kitchen Opening (Ridgeland's AM chef sheet) added 14 Oct 2026.
   // The Daily Time & Temperature Log (18 Oct 2026) at both: the chefs'.
   'taste-starkville': ['host-opening', 'server-opening', 'bar-opening', 'veranda-opening', 'kitchen-opening', 'host-closing', 'server-closing', 'bar-closing', 'boh-closing', 'temp-log'],

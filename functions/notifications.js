@@ -223,6 +223,10 @@ exports.renewalWarnings = onSchedule(
     const db = admin.firestore();
     const users = await R.activeUsers();
     const snap = await db.collection('licenseRenewals').get();
+    // The first warning follows the Hub Editor's setting (Dec 2026); 60 days unless changed.
+    const rc = (await db.collection('hubConfig').doc('renewals').get()).data() ?? {};
+    const first = Number(rc.warningDays) > 0 ? Number(rc.warningDays) : 60;
+    const STEPS = [...new Set([first, ...[30, 7, 0].filter((x) => x < first)])].sort((a, b) => b - a);
     let sent = 0;
     for (const d of snap.docs) {
       const r = d.data();

@@ -18,19 +18,12 @@ import Icon from '../components/Icon';
 import { iconName } from '../utils/iconGlyphs';
 import { isManagerOnDuty } from '../hooks/useDailyChecklists';
 import { DAILY_LOCATIONS } from '../data/dailyChecklists';
+import { OPERATIONAL_ITEMS } from '../data/locationTiles';
 import PageHeader from '../components/PageHeader';
 import { plainError } from '../lib/errors';
 
 // Same directory-card language as mobile's LocationScreen: icon circle,
 // title, subtitle, badge, chevron.
-const OPERATIONAL_ITEMS = [
-  { key: 'daily-checklists', icon: 'clipboard-outline', title: 'Daily Checklists', subtitle: 'Opening and closing, ticked off each day', path: 'daily-checklists' },
-  { key: 'event-requests', icon: 'sparkles-outline', title: 'Event / Promo Requests', subtitle: 'Request and track events & promotions', path: 'event-requests' },
-  { key: 'renewals', icon: 'document-text-outline', title: 'License & Lease Renewals', subtitle: 'Expiration dates and renewals', path: 'renewals' },
-  { key: 'opening-checklist', icon: 'rocket-outline', title: 'Opening Checklist', subtitle: 'Everything needed before opening day', path: 'opening-checklist' },
-  { key: 'operational-poc', icon: 'call-outline', title: 'Operational POC', subtitle: 'Points of contact and set-up info', path: 'operational-poc' },
-  { key: 'integrations', icon: 'git-network-outline', title: 'Integrations', subtitle: 'Toast, R365, OpenTable & more', path: 'integrations' },
-];
 
 export default function LocationScreen() {
   const { dialogNode, notify, confirm } = useDialog();
@@ -134,7 +127,7 @@ export default function LocationScreen() {
 
       <h3 style={{ ...styles.sectionHeader, ...nike.sectionLabel, ...styles.bigHead }}>Operations</h3>
       <div style={styles.grid}>
-        {OPERATIONAL_ITEMS.filter((item) =>
+        {OPERATIONAL_ITEMS.filter((item) => !item.hidden && !(item.hideAt ?? []).includes(location.id)).filter((item) =>
           item.key === 'daily-checklists'
             ? DAILY_LOCATIONS.includes(location.id) && (user?.role !== 'manager' || isManagerOnDuty(user, location.id, brandId))
             : hasFeature(user, {

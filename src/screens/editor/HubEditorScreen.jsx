@@ -12,15 +12,15 @@ import { nike } from '../../theme/nike';
 const GROUPS = [
   { label: 'Restaurants', cards: [
     { key: 'restaurants', icon: 'utensils', title: 'Restaurants & Locations', sub: 'Names, executives-only, close, reopen, Archive', to: '/admin/editor/restaurants' },
-    { key: 'tiles', icon: 'grid', title: 'Location page tiles', sub: 'The tiles on every location', next: 'B' },
-    { key: 'folders', icon: 'folder', title: 'Folders', sub: 'The folders and what goes in each', next: 'B' },
+    { key: 'tiles', icon: 'grid', title: 'Location page tiles', sub: 'The tiles on every location', to: '/admin/editor/tiles' },
+    { key: 'folders', icon: 'folder', title: 'Folders', sub: 'The folders and what goes in each', to: '/admin/editor/folders' },
   ] },
   { label: 'Operations', cards: [
-    { key: 'daily', icon: 'clipboard', title: 'Daily Checklists', sub: 'Items, temperature log times, who signs', next: 'B' },
-    { key: 'opening', icon: 'rocket', title: 'Opening Checklist', sub: 'Template, phases, timing', next: 'B' },
-    { key: 'poc', icon: 'phone', title: 'Operational POC', sub: 'Sections and contact slots', next: 'B' },
-    { key: 'renewals', icon: 'document', title: 'Renewals', sub: 'Renewal types, warning days', next: 'B' },
-    { key: 'integrations', icon: 'network', title: 'Integrations', sub: 'Systems each location uses', next: 'B' },
+    { key: 'daily', icon: 'clipboard', title: 'Daily Checklists', sub: 'Items, temperature log times, who signs', to: '/admin/editor/daily-checklists' },
+    { key: 'opening', icon: 'rocket', title: 'Opening Checklist', sub: 'Template, phases, timing', to: '/admin/editor/opening-checklist' },
+    { key: 'poc', icon: 'phone', title: 'Operational POC', sub: 'Sections and contact slots', to: '/admin/editor/operational-poc' },
+    { key: 'renewals', icon: 'document', title: 'Renewals', sub: 'Renewal types, warning days', to: '/admin/editor/renewals' },
+    { key: 'integrations', icon: 'network', title: 'Integrations', sub: 'Systems each location uses', to: '/admin/editor/integrations' },
   ] },
   { label: 'Directory', cards: [
     { key: 'emergency', icon: 'warning', title: 'Emergency Procedures', sub: 'Situations and their steps', next: 'C' },

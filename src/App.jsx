@@ -115,6 +115,13 @@ const ExpensesScreen = lazyPage(() => import('./screens/ExpensesScreen'));
 const HubEditorScreen = lazyPage(() => import('./screens/editor/HubEditorScreen'));
 const RestaurantsEditor = lazyPage(() => import('./screens/editor/RestaurantsEditor'));
 const EditorHistoryScreen = lazyPage(() => import('./screens/editor/HistoryScreen'));
+const DailyEditor = lazyPage(() => import('./screens/editor/DailyEditor'));
+const OpeningEditor = lazyPage(() => import('./screens/editor/OpeningEditor'));
+const IntegrationsEditor = lazyPage(() => import('./screens/editor/SimpleEditors').then((m) => ({ default: m.IntegrationsEditor })));
+const TilesEditor = lazyPage(() => import('./screens/editor/SimpleEditors').then((m) => ({ default: m.TilesEditor })));
+const FoldersEditor = lazyPage(() => import('./screens/editor/SimpleEditors').then((m) => ({ default: m.FoldersEditor })));
+const RenewalsEditor = lazyPage(() => import('./screens/editor/SimpleEditors').then((m) => ({ default: m.RenewalsEditor })));
+const PocEditor = lazyPage(() => import('./screens/editor/SimpleEditors').then((m) => ({ default: m.PocEditor })));
 
 function Gate() {
   const { user, loading } = useAuth();
@@ -170,6 +177,13 @@ function Gate() {
         <Route path="/admin/editor" element={<HubEditorScreen />} />
         <Route path="/admin/editor/restaurants" element={<RestaurantsEditor />} />
         <Route path="/admin/editor/history" element={<EditorHistoryScreen />} />
+        <Route path="/admin/editor/daily-checklists" element={<DailyEditor />} />
+        <Route path="/admin/editor/opening-checklist" element={<OpeningEditor />} />
+        <Route path="/admin/editor/integrations" element={<IntegrationsEditor />} />
+        <Route path="/admin/editor/tiles" element={<TilesEditor />} />
+        <Route path="/admin/editor/folders" element={<FoldersEditor />} />
+        <Route path="/admin/editor/renewals" element={<RenewalsEditor />} />
+        <Route path="/admin/editor/operational-poc" element={<PocEditor />} />
         <Route path="/opening-replan" element={<RequireFeature feature="openingChecklist"><OpeningReplanScreen /></RequireFeature>} />
         <Route path="/brand/:brandId/location/:locationId/opening-checklist" element={<RequireBrand><RequireFeature feature="openingChecklist"><OpeningChecklistScreen /></RequireFeature></RequireBrand>} />
         <Route path="/brand/:brandId/location/:locationId/operational-poc" element={<RequireBrand><RequireFeature feature="operationalPoc"><OperationalPOCScreen /></RequireFeature></RequireBrand>} />

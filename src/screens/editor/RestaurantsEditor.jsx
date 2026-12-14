@@ -113,6 +113,7 @@ export default function RestaurantsEditor() {
   return (
     <div style={styles.page}>
       <PageHeader back={{ to: '/admin/editor', label: 'Hub Editor' }} title="Restaurants & Locations" subtitle="Rename, close and reopen. Closing keeps everything; deleting doesn't." />
+      <p style={{ ...styles.hint, marginBottom: 12 }}>Renaming changes the name in the Hub and its emails, not in Drive. Rename the Drive folder too before running "Set up Drive folders", or Drive gets a second folder.</p>
 
       {brands.map((b) => {
         const locs = locationsOf(b.id);

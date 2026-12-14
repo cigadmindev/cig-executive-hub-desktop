@@ -36,7 +36,7 @@ const DRIVE_ID = '0ANOluAAxZB7lUk9PVA';
 const SHARED = { corpora: 'drive', driveId: DRIVE_ID, includeItemsFromAllDrives: true, supportsAllDrives: true };
 
 // The lists each location runs - kept in step with src/data/dailyChecklists.js.
-const LISTS = {
+const DEFAULT_LISTS = {
   'taste-starkville': [
     ['host-opening', 'Host Opening'], ['server-opening', 'Server Opening'], ['bar-opening', 'Main Bar Opening'], ['veranda-opening', 'Veranda Opening'],
     ['kitchen-opening', 'Kitchen Opening'],
@@ -246,12 +246,30 @@ async function drawPdf(r, locationName, photos = {}) {
 }
 
 // ---- The Daily Time & Temperature Log (18 Oct 2026) ----
-const CHEF_JOBS = ['Executive Chef', 'Sous Chef'];
+let CHEF_JOBS = ['Executive Chef', 'Sous Chef'];
 const TEMP_LOG_ID = 'temp-log';
-const TEMP_LOG_LOCATIONS = ['taste-starkville', 'taste-ridgeland'];
+let TEMP_LOG_LOCATIONS = ['taste-starkville', 'taste-ridgeland'];
 // Three checks a day from 10 Nov 2026 (Brenner): 10am, 2pm and 5pm.
-const TEMP_LOG_TIMES = ['10:00 AM', '2:00 PM', '5:00 PM'];
-const TEMP_LOG_HOURS = [10, 14, 17];
+let TEMP_LOG_TIMES = ['10:00 AM', '2:00 PM', '5:00 PM'];
+let TEMP_LOG_HOURS = [10, 14, 17];
+
+// The Hub Editor (Dec 2026): which lists each location runs, the log's check
+// times and who keeps it can be changed in the Hub (hubConfig/daily). Read at
+// the start of every run; anything not changed there stays as written here.
+let LISTS = DEFAULT_LISTS;
+const DEFAULTS = { times: TEMP_LOG_TIMES, chefJobs: CHEF_JOBS, tempLocations: TEMP_LOG_LOCATIONS };
+const hourOf = (t) => { const m = /^(\d+):\d+\s*([AP])M$/i.exec(String(t).trim()); if (!m) return null; const h = Number(m[1]) % 12; return m[2].toUpperCase() === 'P' ? h + 12 : h; };
+async function loadDaily() {
+  const snap = await admin.firestore().collection('hubConfig').doc('daily').get().catch(() => null);
+  const c = snap?.exists ? snap.data() : {};
+  const name = (id) => (c.lists?.[id]?.title ?? '').replace(/ Checklist$/, '') || Object.values(DEFAULT_LISTS).flat().find(([x]) => x === id)?.[1] || id;
+  const at = { ...Object.fromEntries(Object.entries(DEFAULT_LISTS).map(([k, v]) => [k, [...v.map(([id]) => id), ...(DEFAULTS.tempLocations.includes(k) ? [TEMP_LOG_ID] : [])]])), ...(c.at ?? {}) };
+  LISTS = Object.fromEntries(Object.entries(at).map(([loc, ids]) => [loc, ids.filter((id) => id !== TEMP_LOG_ID).map((id) => [id, name(id)])]).filter(([, l]) => l.length));
+  TEMP_LOG_LOCATIONS = Object.entries(at).filter(([, ids]) => ids.includes(TEMP_LOG_ID)).map(([loc]) => loc);
+  TEMP_LOG_TIMES = c.temp?.times ?? DEFAULTS.times;
+  TEMP_LOG_HOURS = TEMP_LOG_TIMES.map(hourOf).filter((h) => h !== null);
+  CHEF_JOBS = c.temp?.chefJobs ?? DEFAULTS.chefJobs;
+}
 function chefHere(me, brandId, locationId) {
   if (CHEF_JOBS.includes(me.alsoJob?.job) && me.alsoJob?.locationId === locationId) return true;
   return CHEF_JOBS.includes(me.job) && R.seesLocation(me, brandId, locationId);
@@ -357,6 +375,7 @@ async function worksHere(me, brandId, locationId) {
 }
 
 exports.fileDailyChecklist = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (request) => {
+  await loadDaily();
   await requireLive(request);
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
   const db = admin.firestore();
@@ -493,6 +512,7 @@ const daysAgo = (n) => centralKey(new Date(Date.now() - n * 24 * 60 * 60 * 1000)
 exports.dailyChecklistWatch = onSchedule(
   { schedule: '0 17 * * *', timeZone: ZONE, secrets: ['RESEND_API_KEY'], timeoutSeconds: 540 },
   async () => {
+    await loadDaily();
     const db = admin.firestore();
     const users = await R.activeUsers();
     const today = centralKey(new Date());
@@ -515,6 +535,7 @@ exports.dailyChecklistWatch = onSchedule(
 exports.dailyClosingWatch = onSchedule(
   { schedule: '0 0 * * *', timeZone: ZONE, secrets: ['RESEND_API_KEY'], timeoutSeconds: 540 },
   async () => {
+    await loadDaily();
     const db = admin.firestore();
     const users = await R.activeUsers();
     // Midnight: the business day that is closing is yesterday's date.
@@ -539,6 +560,7 @@ exports.dailyClosingWatch = onSchedule(
 exports.dailyLateWatch = onSchedule(
   { schedule: '0 10 * * *', timeZone: ZONE, secrets: ['RESEND_API_KEY'], timeoutSeconds: 540 },
   async () => {
+    await loadDaily();
     const db = admin.firestore();
     const users = await R.activeUsers();
     const yesterday = daysAgo(1);
@@ -569,6 +591,7 @@ exports.dailyLateWatch = onSchedule(
 exports.dailyKitchenLateWatch = onSchedule(
   { schedule: '0 15 * * *', timeZone: ZONE, secrets: ['RESEND_API_KEY'], timeoutSeconds: 540 },
   async () => {
+    await loadDaily();
     const db = admin.firestore();
     const users = await R.activeUsers();
     const yesterday = daysAgo(1);
@@ -598,13 +621,16 @@ exports.dailyKitchenLateWatch = onSchedule(
 // executive chef and sous chef only. 30 minutes after each check time, if
 // nothing at all has been logged for it...
 exports.tempLogSlotWatch = onSchedule(
-  { schedule: '30 10,14,17 * * *', timeZone: ZONE, secrets: ['RESEND_API_KEY'], timeoutSeconds: 300 },
+  // Every hour at half past, acting only after a check time (the times can
+  // be changed in the Hub Editor).
+  { schedule: '30 5-23 * * *', timeZone: ZONE, secrets: ['RESEND_API_KEY'], timeoutSeconds: 300 },
   async () => {
+    await loadDaily();
     const db = admin.firestore();
     const users = await R.activeUsers();
     const today = centralKey(new Date());
     const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: ZONE, hour: 'numeric', hour12: false }).format(new Date()));
-    const c = TEMP_LOG_HOURS.lastIndexOf(TEMP_LOG_HOURS.filter((h) => h <= hour).pop());
+    const c = TEMP_LOG_HOURS.indexOf(hour);
     if (c < 0) return;
     for (const locationId of TEMP_LOG_LOCATIONS) {
       const snap = await db.collection(COLLECTION).doc(locationId + '_' + today + '_' + TEMP_LOG_ID).get();
@@ -633,6 +659,7 @@ exports.tempLogSlotWatch = onSchedule(
 exports.tempLogUnsignedWatch = onSchedule(
   { schedule: '0 19 * * *', timeZone: ZONE, secrets: ['RESEND_API_KEY'], timeoutSeconds: 300 },
   async () => {
+    await loadDaily();
     const db = admin.firestore();
     const users = await R.activeUsers();
     const today = centralKey(new Date());
@@ -657,6 +684,7 @@ exports.tempLogUnsignedWatch = onSchedule(
 exports.dailyChecklistWeekly = onSchedule(
   { schedule: '0 8 * * 1', timeZone: ZONE, secrets: ['RESEND_API_KEY'], timeoutSeconds: 540 },
   async () => {
+    await loadDaily();
     const db = admin.firestore();
     const users = await R.activeUsers();
     const days = [7, 6, 5, 4, 3, 2, 1].map(daysAgo); // last Monday .. Sunday

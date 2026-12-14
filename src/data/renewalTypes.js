@@ -23,4 +23,6 @@ export const RENEWAL_TYPES_WITH_OPENING_TASK = [
   'Sign Permit',
 ];
 
-export const RENEWAL_WARNING_WINDOW_DAYS = 60;
+export let RENEWAL_WARNING_WINDOW_DAYS = 60;
+// Changed in the Hub Editor (Dec 2026); every importer sees the new number.
+export function setRenewalWarningDays(n) { RENEWAL_WARNING_WINDOW_DAYS = n; }

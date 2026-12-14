@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { doc, onSnapshot, setDoc, updateDoc, addDoc, collection, deleteField } from 'firebase/firestore';
+import { applyAreas } from '../data/hubConfigAreas';
 import { db } from '../firebaseConfig';
 import { useAuth } from './AuthContext';
 import { applyRestaurants } from '../data/hubConfig';
@@ -7,25 +8,28 @@ import { applyRestaurants } from '../data/hubConfig';
 // Reads the Hub Editor's notes (data/hubConfig.js) and keeps them live.
 // The Hub waits for the first answer (or a cached copy) before drawing, so a
 // closed restaurant never flashes up and disappears.
-const HubConfigContext = createContext({ version: 0, restaurants: {}, saveField: async () => {}, logChange: async () => {} });
-const CACHE = 'hub.config.restaurants';
+const HubConfigContext = createContext({ version: 0, restaurants: {}, docs: {}, saveField: async () => {}, logChange: async () => {} });
+const CACHE = 'hub.config.all';
 
 const read = () => { try { return JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch { return null; } };
 
 export function HubConfigProvider({ children }) {
   const { realUser } = useAuth();
   const cached = read();
-  const [restaurants, setRestaurants] = useState(() => { if (cached) applyRestaurants(cached); return cached ?? {}; });
+  // docs: { restaurants: {...}, daily: {...}, renewals: {...}, ... }
+  const [docs, setDocs] = useState(() => { if (cached) { applyRestaurants(cached.restaurants); applyAreas(cached); } return cached ?? {}; });
+  const restaurants = docs.restaurants ?? {};
   const [ready, setReady] = useState(!!cached);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
     // Never wait more than a moment: with no answer the Hub uses its defaults.
     const t = setTimeout(() => setReady(true), 2500);
-    const off = onSnapshot(doc(db, 'hubConfig', 'restaurants'), (snap) => {
-      const data = snap.exists() ? snap.data() : {};
-      applyRestaurants(data);
-      setRestaurants(data);
+    const off = onSnapshot(collection(db, 'hubConfig'), (snap) => {
+      const data = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
+      applyRestaurants(data.restaurants);
+      applyAreas(data);
+      setDocs(data);
       try { localStorage.setItem(CACHE, JSON.stringify(data)); } catch { /* private window */ }
       setVersion((v) => v + 1);
       setReady(true);
@@ -50,7 +54,7 @@ export function HubConfigProvider({ children }) {
 
   if (!ready) return <div style={{ minHeight: '100vh' }} />;
   return (
-    <HubConfigContext.Provider value={{ version, restaurants, saveField, logChange }}>
+    <HubConfigContext.Provider value={{ version, restaurants, docs, saveField, logChange }}>
       {children}
     </HubConfigContext.Provider>
   );

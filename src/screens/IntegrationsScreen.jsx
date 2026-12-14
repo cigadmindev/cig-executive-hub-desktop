@@ -1,15 +1,11 @@
 import React from 'react';
 import { useParams } from 'react-router-dom';
 import { brands } from '../data/mockData';
+import { INTEGRATIONS } from '../data/integrations';
 import { useCustomLocations } from '../context/CustomLocationsContext';
 import PageHeader from '../components/PageHeader';
 import Icon from '../components/Icon';
 
-const INTEGRATIONS = [
-  { key: 'toast', label: 'Toast POS', blurb: 'Sales, labor, and shift data pulled in from Toast.' },
-  { key: 'r365', label: 'Restaurant365', blurb: 'Financial and inventory data pulled in from R365.' },
-  { key: 'opentable', label: 'OpenTable', blurb: 'Reservation and covers data pulled in from OpenTable.' },
-];
 
 export default function IntegrationsScreen() {
   const { brandId, locationId } = useParams();
