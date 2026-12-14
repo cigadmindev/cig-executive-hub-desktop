@@ -227,6 +227,8 @@ exports.renewalWarnings = onSchedule(
     for (const d of snap.docs) {
       const r = d.data();
       if (r.hidden === true || !r.expirationDate) continue;
+      // A closed restaurant's permits stay on record but stop warning (Hub Editor, Dec 2026).
+      if (await require('./hubConfig').isClosedLocation(r.locationId, r.brandId)) continue;
       const daysOut = Math.ceil((r.expirationDate - Date.now()) / DAY);
       // The tightest step this permit has reached, e.g. 55 days out -> the 60 warning.
       const step = STEPS.filter((s) => daysOut <= s).pop();

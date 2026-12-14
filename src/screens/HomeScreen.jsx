@@ -8,6 +8,7 @@ import { MySpaceCard } from './MySpaceScreen';
 import RequestPill from '../components/RequestPill';
 import { useAuth } from '../context/AuthContext';
 import { brands , hasFeature } from '../data/mockData';
+import { useHubConfig } from '../context/HubConfigContext';
 import { useDialog } from '../hooks/useDialog';
 import { brandColors } from '../theme/colors';
 import { useCustomLocations } from '../context/CustomLocationsContext';
@@ -132,9 +133,11 @@ export default function HomeScreen() {
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const firstName = user?.name?.split(' ')[0] ?? '';
 
-  // The visible restaurants follow the same rule as before: an exec-only
-  // brand (Cajun Depot) only appears for someone who already has access.
-  const visibleBrands = brands.filter((b) => !b.execOnly || hasBrandAccess(user, b.id));
+  // An executives-only restaurant only appears for someone who already has
+  // access - unless the Hub Editor says to show it, locked, to everyone
+  // (Cajun Depot, Dec 2026): then it sits with the others and asks for access.
+  useHubConfig();
+  const visibleBrands = brands.filter((b) => !b.execOnly || b.showLocked || hasBrandAccess(user, b.id));
   const showOpenings = summary.openingSoon.length > 0;
   const canOpenChecklist = hasFeature(user, 'openingChecklist');
 

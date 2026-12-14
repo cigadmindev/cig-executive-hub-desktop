@@ -59,6 +59,12 @@ const STATIC_LOCATION_NAME = {
 
 async function locationName(locationId) {
   if (!locationId) return '';
+  // Renamed in the Hub Editor (Dec 2026)?
+  const renamed = (await require('./hubConfig').restaurantsConfig()).locations?.[locationId]?.name;
+  if (renamed && STATIC_LOCATION_BRAND[locationId]) {
+    const brandName = (await require('./hubConfig').restaurantsConfig()).brands?.[STATIC_LOCATION_BRAND[locationId]]?.name;
+    return (brandName ? brandName + ' ' : STATIC_LOCATION_NAME[locationId].split(' ').slice(0, -1).join(' ') + ' ') + renamed;
+  }
   if (STATIC_LOCATION_NAME[locationId]) return STATIC_LOCATION_NAME[locationId];
   const snap = await admin.firestore().collection('customLocations').doc(locationId).get();
   return snap.exists ? snap.data().name ?? locationId : locationId;

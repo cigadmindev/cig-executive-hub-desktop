@@ -15,6 +15,7 @@ import { useEventRequests } from '../context/EventRequestsContext';
 import { useAccessRequests } from '../context/AccessRequestsContext';
 import { useExpenses } from '../context/ExpensesContext';
 import { brands } from '../data/mockData';
+import { useHubConfig } from '../context/HubConfigContext';
 import Icon from '../components/Icon';
 import BottomBar from './BottomBar';
 import HubGuide from '../guide/HubGuide';
@@ -33,6 +34,8 @@ import { brandColors } from '../theme/colors';
 export default function AppLayout({ children }) {
   const isNarrow = useIsNarrow();
   const slim = useSlimSidebar();
+  // Redraws the menus when the Hub Editor changes a restaurant.
+  useHubConfig();
   // Signed in: a quick tip if this browser isn't Chrome (Dec 2026).
   useEffect(() => { chromeTip(); }, []);
   // Half-screen windows (Nov 2026): the sidebar is a slim strip of icons and

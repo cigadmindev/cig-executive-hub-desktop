@@ -381,3 +381,4 @@ Object.assign(exports, require('./openingLate'));
 Object.assign(exports, require('./outreach'));
 // Archive a leaver's Employee Files folder, after their offboarding docs are marked (22 Oct 2026).
 Object.assign(exports, require('./employeeFiles'));
+Object.assign(exports, require('./hubEditor'));

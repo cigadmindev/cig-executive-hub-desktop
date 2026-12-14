@@ -842,6 +842,8 @@ service cloud.firestore {
     match /customLocations/{locationId} {
       allow read: if isSignedIn();
       allow create: if isAdmin();
+      // Renamed or closed in the Hub Editor (Dec 2026).
+      allow update: if isAdmin();
       allow delete: if isAdmin();
     }
 
@@ -980,6 +982,18 @@ service cloud.firestore {
     match /appSettings/{doc} {
       allow read: if isSignedIn();
       allow write: if isAdmin();
+    }
+
+    // The Hub Editor (Round 2, Dec 2026). Everyone signed in reads the notes,
+    // because every screen draws from them; only admins change them. History
+    // is admins' only and is never edited or removed - Undo adds a new line.
+    match /hubConfig/{area} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+    match /hubHistory/{id} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
     }
 
     match /workOrders/{id} {

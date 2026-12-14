@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { collection, onSnapshot, addDoc, deleteDoc, doc, query, where, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, onSnapshot, addDoc, deleteDoc, doc, query, where, getDocs, writeBatch, updateDoc, deleteField } from 'firebase/firestore';
 import { db, auth } from '../firebaseConfig';
 import { useAuth } from './AuthContext';
 import { isExecOnlyBrand } from '../data/mockData';
@@ -26,6 +26,8 @@ export function CustomLocationsProvider({ children }) {
           timestamp: data.timestamp,
           latitude: data.latitude ?? undefined,
           longitude: data.longitude ?? undefined,
+          // Closed in the Hub Editor (Dec 2026): kept, but out of every list.
+          closed: data.closed ?? null,
         };
       });
       setLocations(list);
@@ -41,7 +43,15 @@ export function CustomLocationsProvider({ children }) {
   const getByBrand = (brandId) =>
     isExecOnlyBrand(brandId) && !hasBrandAccess(user, brandId)
       ? []
-      : locations.filter((l) => l.brandId === brandId).sort((a, b) => a.timestamp - b.timestamp);
+      : locations.filter((l) => l.brandId === brandId && !l.closed).sort((a, b) => a.timestamp - b.timestamp);
+
+  // The Hub Editor's view: every location added in the Hub, closed ones too.
+  const allLocations = [...locations].sort((a, b) => a.timestamp - b.timestamp);
+  const updateLocation = async (id, patch) => {
+    const out = {};
+    for (const [k, v] of Object.entries(patch)) out[k] = v === null || v === undefined ? deleteField() : v;
+    await updateDoc(doc(db, 'customLocations', id), out);
+  };
 
   const addLocation = async (brandId, name, latitude, longitude) => {
     await addDoc(collection(db, 'customLocations'), {
@@ -82,7 +92,7 @@ export function CustomLocationsProvider({ children }) {
   };
 
   return (
-    <CustomLocationsContext.Provider value={{ getByBrand, addLocation, deleteLocation }}>
+    <CustomLocationsContext.Provider value={{ getByBrand, addLocation, deleteLocation, allLocations, updateLocation }}>
       {children}
     </CustomLocationsContext.Provider>
   );

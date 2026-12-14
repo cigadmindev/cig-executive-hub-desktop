@@ -98,6 +98,7 @@ import { OffboardingProvider } from './context/OffboardingContext';
 import { NotificationsProvider } from './context/NotificationsContext';
 import { DeviceRequestsProvider } from './context/DeviceRequestsContext';
 import { CateringProvider } from './context/CateringContext';
+import { HubConfigProvider } from './context/HubConfigContext';
 const CateringScreen = lazyPage(() => import('./screens/CateringScreen'));
 const DeviceRequestsScreen = lazyPage(() => import('./screens/DeviceRequestsScreen'));
 const EmergencyScreen = lazyPage(() => import('./screens/EmergencyScreen'));
@@ -111,6 +112,9 @@ const IntegrationsScreen = lazyPage(() => import('./screens/IntegrationsScreen')
 const ExecutiveNotesScreen = lazyPage(() => import('./screens/ExecutiveNotesScreen'));
 const WorkOrdersScreen = lazyPage(() => import('./screens/WorkOrdersScreen'));
 const ExpensesScreen = lazyPage(() => import('./screens/ExpensesScreen'));
+const HubEditorScreen = lazyPage(() => import('./screens/editor/HubEditorScreen'));
+const RestaurantsEditor = lazyPage(() => import('./screens/editor/RestaurantsEditor'));
+const EditorHistoryScreen = lazyPage(() => import('./screens/editor/HistoryScreen'));
 
 function Gate() {
   const { user, loading } = useAuth();
@@ -163,6 +167,9 @@ function Gate() {
         {/* Emails sent before 8 October link here. */}
         <Route path="/admin/pending-requests" element={<Navigate to="/access-requests" replace />} />
         <Route path="/admin/email-preview" element={<EmailPreviewScreen />} />
+        <Route path="/admin/editor" element={<HubEditorScreen />} />
+        <Route path="/admin/editor/restaurants" element={<RestaurantsEditor />} />
+        <Route path="/admin/editor/history" element={<EditorHistoryScreen />} />
         <Route path="/opening-replan" element={<RequireFeature feature="openingChecklist"><OpeningReplanScreen /></RequireFeature>} />
         <Route path="/brand/:brandId/location/:locationId/opening-checklist" element={<RequireBrand><RequireFeature feature="openingChecklist"><OpeningChecklistScreen /></RequireFeature></RequireBrand>} />
         <Route path="/brand/:brandId/location/:locationId/operational-poc" element={<RequireBrand><RequireFeature feature="operationalPoc"><OperationalPOCScreen /></RequireFeature></RequireBrand>} />
@@ -196,6 +203,7 @@ function Gate() {
 function Providers({ children }) {
   return (
 
+      <HubConfigProvider>
       <ThemeProvider>
       <WorkOrdersProvider>
       <ExecutiveNotesProvider>
@@ -252,6 +260,7 @@ function Providers({ children }) {
       </ExecutiveNotesProvider>
       </WorkOrdersProvider>
       </ThemeProvider>
+      </HubConfigProvider>
   );
 }
 

@@ -99,6 +99,7 @@ export default function ProfileScreen() {
   const adminLinks = isAdmin
     ? [
         { key: 'logins', label: 'Manage Logins', hint: 'People, access, View as', onClick: () => navigate('/admin/users') },
+        { key: 'editor', label: 'Hub Editor', hint: 'Change the Hub without code', onClick: () => navigate('/admin/editor') },
         { key: 'offboarding', label: 'Offboarding', hint: offboardingOutstanding() ? 'Steps still open' : 'Nothing open', badge: offboardingOutstanding(), onClick: () => navigate('/admin/offboarding') },
         { key: 'support', label: 'Support requests', hint: supportRequests.some((r) => r.status !== 'completed') ? 'Waiting on you' : 'All answered', badge: supportRequests.some((r) => r.status !== 'completed'), onClick: () => navigate('/support') },
       ]
