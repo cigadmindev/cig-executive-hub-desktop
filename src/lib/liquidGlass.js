@@ -66,9 +66,18 @@ function drawMap(w, h, r) {
         const t = 1 - d / bevel;
         const m = t * t * (3 - 2 * t); // smooth, strongest right at the rim
         // Sample from further in: the background near the rim is pulled
-        // and curved, and nothing is read from outside the pane.
-        R = 128 - (nx / len) * m * 127;
-        G = 128 - (ny / len) * m * 127;
+        // and curved, and nothing is read from outside the pane. Plus a pull
+        // toward the middle, so the bend shows on every side - the
+        // background's lines run sideways, so a push along the left and
+        // right edges alone would barely show (Dec 2026).
+        const cl = Math.hypot(x, y) || 1;
+        let vx = -(nx / len) - 0.7 * (x / cl);
+        let vy = -(ny / len) - 0.7 * (y / cl);
+        const vl = Math.hypot(vx, vy) || 1;
+        vx /= vl;
+        vy /= vl;
+        R = 128 + vx * m * 127;
+        G = 128 + vy * m * 127;
       }
       const k = (j * W + i) * 4;
       img.data[k] = R;

@@ -77,9 +77,11 @@ export default function NotificationsPanel({ onClose }) {
       if (onDock) window.removeEventListener('hub:dock', onDock);
       cancel();
       // Give the room back only if nobody else has taken the dock.
+      // Checked a moment later: if the Guide (or Notifications again) has
+      // taken the dock by then, the page keeps its room - no jump.
       if (!isNarrow && holdsDock('notifications')) {
         releaseDock('notifications');
-        resizePage(false);
+        setTimeout(() => { if (!document.documentElement.getAttribute('data-dock')) resizePage(false); }, 60);
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
