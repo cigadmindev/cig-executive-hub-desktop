@@ -900,7 +900,7 @@ export default function OpeningChecklistScreen() {
         back={{ to: `/brand/${brand.id}/location/${location.id}`, label: location.name }}
         title={operating ? 'Operating Checklist' : 'Opening Checklist'}
         subtitle={operating ? "This location's permits, accounts, contacts and documents — what was set up, and where to find it." : 'Everything that has to happen before this location opens, and who is doing it.'}
-        phoneExtras="inline"
+        phoneExtras="below"
         extras={
           <>
             {/* A sheet to fill in by hand (16 Oct 2026). */}
