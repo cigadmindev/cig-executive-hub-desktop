@@ -248,23 +248,9 @@ exports.closeExpensePeriod = onSchedule(
       return;
     }
 
-    const { receipts, byCategory, total, title, path, archivePath } = await buildPeriod(period);
-
-    await db.collection(REPORTS).doc(period.id).set({
-      dateKey: period.id,
-      kind: 'period',
-      periodId: period.id,
-      label: title,
-      receiptCount: receipts.filter((r) => !r.voided).length,
-      totalCents: total,
-      storagePath: path,
-      archivePath,
-      generatedAt: Date.now(),
-      downloadedByUids: [],
-      downloadedByNames: [],
-      changedReceiptIds: [],
-      staleSince: null,
-    });
+    const built = await buildPeriod(period);
+    const { receipts, byCategory, total } = built;
+    await saveNewReport(db, period, built);
 
     const users = await db.collection('users').where('active', '==', true).get();
     const to = users.docs
@@ -288,7 +274,7 @@ exports.closeExpensePeriod = onSchedule(
           intro: periodRange(period) + '. The catch-up week closed Friday, so this is final.',
           details: [['Receipts', String(receipts.length)], ['Total', '$' + money(total)], ...top, ...(rest ? [['Other accounts', '$' + money(rest)]] : [])],
           button: { label: 'Download the report and photos', url: WEB + '/expenses' },
-          footer: 'You got this because you are finance. Save a copy - the Hub keeps reports ninety days.',
+          footer: 'You got this because you are finance. Every report stays on the Expenses page for a year, under All reports.',
         }),
       });
       if (error) console.error('Period report email failed: ' + error.message);
@@ -296,6 +282,26 @@ exports.closeExpensePeriod = onSchedule(
     console.log(period.id + ': ' + receipts.length + ' receipt(s), $' + money(total) + '.');
   }
 );
+
+// The report record, written the same way by the Saturday close and by
+// Build now.
+async function saveNewReport(db, period, { receipts, total, title, path, archivePath }) {
+  await db.collection(REPORTS).doc(period.id).set({
+    dateKey: period.id,
+    kind: 'period',
+    periodId: period.id,
+    label: title,
+    receiptCount: receipts.filter((r) => !r.voided).length,
+    totalCents: total,
+    storagePath: path,
+    archivePath,
+    generatedAt: Date.now(),
+    downloadedByUids: [],
+    downloadedByNames: [],
+    changedReceiptIds: [],
+    staleSince: null,
+  });
+}
 
 async function financeOrAdmin(uid) {
   const me = await admin.firestore().collection('users').doc(uid).get();
@@ -314,10 +320,22 @@ exports.rebuildPeriodReport = onCall({ memory: '1GiB', timeoutSeconds: 540 }, as
   if (!periodDoc.exists) throw new HttpsError('not-found', 'No such period.');
   const reportRef = db.collection(REPORTS).doc(periodId);
   const report = await reportRef.get();
-  if (!report.exists) throw new HttpsError('failed-precondition', 'That period has not closed yet - there is no report to rebuild.');
+  const period = { id: periodDoc.id, ...periodDoc.data() };
+
+  // Build now (14 Dec 2026): a period whose catch-up week is over but has no
+  // report - the Saturday job missed it - is built here instead of waiting.
+  if (!report.exists) {
+    if (!(period.windowEndKey < centralDateKey(new Date()))) {
+      throw new HttpsError('failed-precondition', "That period's catch-up week is not over yet - receipts can still come in.");
+    }
+    const built = await buildPeriod(period);
+    await saveNewReport(db, period, built);
+    console.log(period.id + ' built by ' + (me.name ?? request.auth.uid) + ': ' + built.receipts.length + ' receipt(s).');
+    return { ok: true, built: true, receipts: built.receipts.length, previousReceipts: 0, totalCents: built.total };
+  }
 
   const was = report.data();
-  const { receipts, total, title, path, archivePath } = await buildPeriod({ id: periodDoc.id, ...periodDoc.data() });
+  const { receipts, total, title, path, archivePath } = await buildPeriod(period);
   await reportRef.update({
     label: title,
     receiptCount: receipts.filter((r) => !r.voided).length,
@@ -492,6 +510,32 @@ exports.expensePeriodJobs = onSchedule(
         throttleKey: 'period-ending-' + closing.id,
       });
       console.log('Reminder sent for ' + closing.id + ' to ' + people.length + ' people.');
+    }
+
+    // A period report finance has not downloaded (14 Dec 2026): Period 11
+    // sat unopened for two weeks. Three days after it is made, and every
+    // three days after that for up to a month, whoever holds Financials and
+    // has not downloaded it gets a nudge. Admins are not nagged.
+    const finance = users.filter((u) => isFinance(u) && u.isGhost !== true);
+    if (finance.length) {
+      const reps = await db.collection(REPORTS).where('kind', '==', 'period').get();
+      for (const d of reps.docs) {
+        const rep = d.data();
+        const days = Math.floor((Date.now() - (rep.generatedAt ?? 0)) / 86400000);
+        if (days < 3 || days > 30 || days % 3 !== 0) continue;
+        const waiting = finance.filter((u) => !(rep.downloadedByUids ?? []).includes(u.uid));
+        if (!waiting.length) continue;
+        const name = (rep.label ?? d.id).split(' (')[0];
+        await notifyPeople(waiting, name + ' report is waiting', 'The spreadsheet and receipt photos are ready to download on the Expenses page.', {
+          speed: ACTION,
+          path: '/expenses',
+          topic: 'expenses',
+          button: 'Download the report',
+          why: 'You got this because you are finance and have not downloaded this report yet.',
+          throttleKey: 'report-waiting-' + d.id + '-' + today,
+        });
+        console.log('Reminded ' + waiting.length + ' about ' + d.id + '.');
+      }
     }
 
     // The calendar has to be loaded before it runs out, or receipts stop

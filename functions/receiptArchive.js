@@ -12,6 +12,23 @@ const admin = require('firebase-admin');
 const archiver = require('archiver');
 const { PassThrough } = require('stream');
 
+// Phone-sized photos (14 Dec 2026): a period's originals came to 50 MB, too
+// heavy to download on a phone. Each photo is shrunk to 1600px on its long
+// side as a JPEG - still easy to read - which brings a period to a few MB.
+// Anything sharp cannot read (a PDF, an odd format) goes in as it was.
+let sharp = null;
+try { sharp = require('sharp'); } catch { sharp = null; }
+async function shrink(bytes, name) {
+  if (!sharp || !/\.(jpe?g|png|webp|heic|heif)$/i.test(name)) return { bytes, name };
+  try {
+    const out = await sharp(bytes).rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 75 }).toBuffer();
+    if (out.length >= bytes.length) return { bytes, name };
+    return { bytes: out, name: name.replace(/\.[^.]+$/, '.jpg') };
+  } catch {
+    return { bytes, name };
+  }
+}
+
 const ZONE = 'America/Chicago';
 
 // 2026-09-14_Michele_142.77_Marriott-Birmingham.jpg
@@ -76,8 +93,9 @@ async function buildReceiptArchive(receipts, monthKey, photoNo = null) {
   for (let i = 0; i < withPhotos.length; i++) {
     const r = withPhotos[i];
     try {
-      const [bytes] = await bucket.file(r.storagePath).download();
-      archive.append(bytes, { name: nameFor(r, photoNo?.get(r.id) ?? i + 1) });
+      const [original] = await bucket.file(r.storagePath).download();
+      const { bytes, name } = await shrink(original, nameFor(r, photoNo?.get(r.id) ?? i + 1));
+      archive.append(bytes, { name });
       added++;
     } catch (err) {
       // One unreadable photo should not cost the whole archive.
