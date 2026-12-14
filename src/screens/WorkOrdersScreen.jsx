@@ -11,6 +11,9 @@ import { modalBackdrop, modalSurface } from '../theme/modal';
 import { plainError } from '../lib/errors';
 import { segTrack, segItem, segItemOn } from '../theme/segmented';
 
+// Links people type in are only followed when they are https web links.
+const isHttps = (u) => typeof u === 'string' && /^https:\/\//i.test(u);
+
 const formatDateTime = (ts) => fmtDayTime(ts);
 
 export default function WorkOrdersScreen() {
@@ -60,7 +63,8 @@ export default function WorkOrdersScreen() {
       await createWorkOrder({
         title: title.trim(),
         description: description.trim(),
-        documentUrl: documentUrl.trim(),
+        // Only a web link (https) - anything else is dropped (Dec 2026).
+        documentUrl: isHttps(documentUrl.trim()) ? documentUrl.trim() : '',
         file,
         assignedUids,
       });
@@ -136,7 +140,7 @@ export default function WorkOrdersScreen() {
                   >
                     View document{o.originalFileName ? ` — ${o.originalFileName}` : ''}
                   </button>
-                ) : o.documentUrl ? (
+                ) : isHttps(o.documentUrl) ? (
                   <a href={o.documentUrl} target="_blank" rel="noreferrer" style={styles.docLink}>
                     View document
                   </a>

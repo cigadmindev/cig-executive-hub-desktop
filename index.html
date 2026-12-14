@@ -60,6 +60,10 @@
         <feDisplacementMap in="SourceGraphic" in2="map" scale="66" xChannelSelector="R" yChannelSelector="G" />
       </filter>
     </svg>
+    <!-- Security (Dec 2026): the Content-Security-Policy in firebase.json
+         allows this one inline script by its sha256 hash. Change a single
+         character here and the hash in firebase.json must be updated too,
+         or the browser will refuse to run it. -->
     <script>
       // Before the page draws: the lens where the browser supports it, and
       // light or dark from the person's Appearance setting, so it never

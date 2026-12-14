@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { collection, onSnapshot, doc, setDoc, runTransaction, updateDoc , query, where } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, updateDoc, query, where } from 'firebase/firestore';
 import { ref, uploadBytes } from 'firebase/storage';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { db, auth, storage } from '../firebaseConfig';
@@ -58,7 +58,7 @@ export function WorkOrdersProvider({ children }) {
 
     const base = collection(db, COLLECTION);
     const sources =
-      user.role === 'admin'
+      user.role === 'admin' || user.role === 'investor'
         ? [base]
         : [
             query(base, where('assignedUids', 'array-contains', user.uid)),
@@ -143,39 +143,12 @@ export function WorkOrdersProvider({ children }) {
     await assemble(order.id);
   };
 
+  // Signed on the server (Dec 2026): it adds only this person's signature,
+  // decides when everyone has signed, and puts the signed copy together.
   const signWorkOrder = async (id, signatureImageDataUrl) => {
-    const uid = auth.currentUser?.uid;
-    if (!uid) return;
-    const ref_ = doc(db, COLLECTION, id);
-    let justCompleted = null;
-
-    await runTransaction(db, async (tx) => {
-      const snap = await tx.get(ref_);
-      if (!snap.exists()) return;
-      const data = snap.data();
-      if (data.signatures.some((s) => s.uid === uid)) return;
-      const newSignatures = [
-        ...data.signatures,
-        { uid, name: user?.name ?? 'Unknown', signedAt: Date.now(), signatureImageDataUrl: signatureImageDataUrl ?? null },
-      ];
-      const allSigned = data.assignedUids.every((assignedUid) => newSignatures.some((s) => s.uid === assignedUid));
-      tx.update(ref_, {
-        signatures: newSignatures,
-        status: allSigned ? 'completed' : 'pending',
-        completedAt: allSigned ? Date.now() : null,
-      });
-      if (allSigned) {
-        justCompleted = { title: data.title, hasFile: !!(data.originalPath || data.originalFileUrl), signatures: newSignatures };
-      }
-    });
-
-    // PDF generation happens outside the transaction — Storage
-    // reads/writes and pdf-lib work aren't allowed inside one, and it's
-    // fine for this to happen a moment after the signature itself is
-    // recorded, since the queue/status already updated live either way.
-    if (justCompleted && justCompleted.hasFile) {
-      await assemble(id);
-    }
+    if (!auth.currentUser) return;
+    const fn = httpsCallable(getFunctions(undefined, 'us-central1'), 'signWorkOrder');
+    await fn({ orderId: id, signatureImageDataUrl: signatureImageDataUrl ?? null });
   };
 
   // Once the sender's downloaded the signed document, the actual file

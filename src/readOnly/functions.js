@@ -4,7 +4,9 @@ export * from '@firebase/functions';
 import * as F from '@firebase/functions';
 import { assertWritable } from './state';
 
-const READS = new Set(['getReceiptUrls', 'getExpenseReportUrl', 'getExecutiveNotesFile', 'getPermitDocUrl', 'getWorkOrderFileUrl', 'describeAccountSetup', 'guideDriveSearch']);
+// confirmEmailForTwoStep: setting up your own two-step sign-in, which an
+// investor does too. getChatAttachmentUrl: opening a file in your own chat.
+const READS = new Set(['getReceiptUrls', 'getExpenseReportUrl', 'getExecutiveNotesFile', 'getPermitDocUrl', 'getWorkOrderFileUrl', 'describeAccountSetup', 'guideDriveSearch', 'getChatAttachmentUrl', 'confirmEmailForTwoStep']);
 
 export const httpsCallable = (functions, name, options) => {
   const call = F.httpsCallable(functions, name, options);

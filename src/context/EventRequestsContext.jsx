@@ -58,7 +58,7 @@ export function EventRequestsProvider({ children }) {
     // Private (S6, 8 Oct): the people who decide them see every request;
     // everyone else sees their own. The rule matches, so the query must too.
     const decides = user.role === 'admin' || atLeast(user, 'eventRequests', 'approve');
-    const source = decides
+    const source = decides || user.role === 'investor'
       ? collection(db, COLLECTION)
       : query(collection(db, COLLECTION), where('requestedByUid', '==', user.uid));
     const unsubscribe = onSnapshot(source, (snapshot) => {

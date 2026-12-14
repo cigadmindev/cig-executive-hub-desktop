@@ -7,10 +7,28 @@ import { useTheme } from '../context/ThemeContext';
 import Icon from '../components/Icon';
 import PageHeader from '../components/PageHeader';
 import { modalBackdrop, modalSurface } from '../theme/modal';
+import TwoStepSetup from '../components/TwoStepSetup';
+import { multiFactor } from 'firebase/auth';
+import { auth } from '../firebaseConfig';
 
 export default function ProfileScreen() {
   const navigate = useNavigate();
-  const { user, logout, deleteMyAccount, updateMyProfile , setMyEmailPreference } = useAuth();
+  const { user, logout, deleteMyAccount, updateMyProfile , setMyEmailPreference, twoStepOn, twoStepRequired, refreshTwoStep, viewAs } = useAuth();
+  const isInvestor = user?.role === 'investor';
+  const [twoStepOpen, setTwoStepOpen] = useState(false);
+  const [twoStepNote, setTwoStepNote] = useState('');
+  const turnOffTwoStep = async () => {
+    const u = auth.currentUser;
+    const factor = u ? multiFactor(u).enrolledFactors[0] : null;
+    if (!factor) return;
+    try {
+      await multiFactor(u).unenroll(factor);
+      refreshTwoStep();
+      setTwoStepNote('');
+    } catch (err) {
+      setTwoStepNote(err?.code === 'auth/requires-recent-login' ? 'Sign out and in again, then turn it off straight after.' : 'That did not work. Try again.');
+    }
+  };
   const { outstanding: offboardingOutstanding } = useOffboarding();
   const { requests: supportRequests } = useSupportRequests();
   const { hue, intensity, setAccentTheme, previewHue, previewIntensity, appearance, setAppearance } = useTheme();
@@ -155,6 +173,8 @@ export default function ProfileScreen() {
             <p style={styles.cardNote}>Just for you, on this computer or phone. Match device follows your computer's or phone's own light and dark setting.</p>
           </div>
 
+          {/* Investors get no email from the Hub (Dec 2026), so no choice to make. */}
+          {isInvestor ? null : (
           <div style={styles.card}>
             <p style={styles.sectionLabel}>Email from the Hub</p>
             <div style={styles.prefWrap}>
@@ -170,6 +190,31 @@ export default function ProfileScreen() {
             </div>
             <p style={styles.cardNote}>Anything assigned to you comes in one email at 5pm, whichever you pick (unless you pick No emails).</p>
           </div>
+          )}
+
+          {viewAs ? null : (
+          <div style={styles.card}>
+            <p style={styles.sectionLabel}>Two-step sign-in</p>
+            {twoStepOn ? (
+              <>
+                <p style={styles.twoStepOn}>On · a code from your authenticator app at each sign-in</p>
+                {twoStepRequired ? (
+                  <p style={styles.cardNote}>Required for your login. Lost your phone? Another admin can reset it from Manage Logins.</p>
+                ) : (
+                  <button style={{ ...styles.smallButton, marginTop: 10 }} onClick={turnOffTwoStep}>Turn off</button>
+                )}
+              </>
+            ) : twoStepOpen ? (
+              <TwoStepSetup onDone={() => setTwoStepOpen(false)} />
+            ) : (
+              <>
+                <p style={styles.cardNote}>Off. Add a second step - a six-digit code from your phone - so a password alone can't open your Hub.</p>
+                <button style={{ ...styles.smallButton, marginTop: 10 }} onClick={() => setTwoStepOpen(true)}>Set it up</button>
+              </>
+            )}
+            {twoStepNote ? <p style={styles.cardNote}>{twoStepNote}</p> : null}
+          </div>
+          )}
         </div>
 
         <div style={styles.column}>
@@ -252,7 +297,7 @@ export default function ProfileScreen() {
             <button style={styles.signOut} onClick={logout}>
               <Icon name="exit" size={18} /><span>Sign out</span>
             </button>
-            <button style={styles.deleteLink} onClick={() => setDeleteOpen(true)}>Delete my account</button>
+            {isInvestor ? null : <button style={styles.deleteLink} onClick={() => setDeleteOpen(true)}>Delete my account</button>}
           </div>
         </div>
       </div>
@@ -339,6 +384,7 @@ const styles = {
   smallButton: { border: '1px solid rgba(var(--ink-rgb), 0.1)', borderRadius: 999, padding: '8px 14px', background: 'rgba(var(--paper-rgb), 0.6)', color: 'var(--text-primary)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', flexShrink: 0, textTransform: 'none', fontFamily: 'inherit' },
   sectionLabel: { fontSize: 12, fontWeight: 700, letterSpacing: 0, textTransform: 'none', color: 'var(--text-tertiary)', margin: '0 0 10px' },
   cardNote: { fontSize: 12, color: 'var(--text-tertiary)', lineHeight: 1.5, margin: '10px 0 0' },
+  twoStepOn: { fontSize: 14, fontWeight: 600, color: 'var(--good, var(--text-primary))', margin: 0 },
   radio: { width: 16, height: 16, borderRadius: 8, border: '2px solid var(--border-strong)', flexShrink: 0, marginTop: 1, boxSizing: 'border-box' },
   radioOn: { borderColor: 'var(--neon)', background: 'var(--neon)', boxShadow: 'inset 0 0 0 3px var(--surface)' },
   linkRow: { display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '12px 2px', background: 'none', border: 'none', borderTop: '1px solid var(--border)', cursor: 'pointer', textAlign: 'left', color: 'var(--text-primary)', fontFamily: 'inherit', textTransform: 'none' },

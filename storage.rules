@@ -3,9 +3,21 @@ service firebase.storage {
   match /b/{bucket}/o {
     // Signed in and still active. Uploads check it, so a leaver holding a
     // token from before they were deactivated cannot add files (S1).
+    //
+    // Used by every upload and delete, so investors (Dec 2026), who only
+    // look, are refused all of them here. Reads use liveReader().
+    function profile() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+    }
+    function liveReader() {
+      return request.auth != null && profile().get('active', true) != false;
+    }
+    // Investors: the Investor role or the Investor job (5 Dec 2026).
+    function investor() {
+      return profile().get('role', '') == 'investor' || profile().get('job', '') == 'Investor';
+    }
     function live() {
-      return request.auth != null
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('active', true) != false;
+      return liveReader() && !investor();
     }
     match /privacy-policy.html {
       allow read: if true;
@@ -15,11 +27,6 @@ service firebase.storage {
       allow read: if true;
       allow write: if false;
     }
-    // Read is open to any signed-in user because Storage rules can't reach
-    // Firestore, so they can't tell who submitted or received a work order.
-    // Per-order access is coming via signed URLs issued by a Cloud Function
-    // that checks the work order document first. Until then, the limits below
-    // at least stop arbitrary uploads and after-the-fact tampering.
     // Read only through getWorkOrderFileUrl, which checks whether the caller
     // signed this document, sent it, or is an admin. Storage rules cannot read
     // Firestore, so the check goes where it can happen.
@@ -32,26 +39,37 @@ service firebase.storage {
         && resource == null
         && fileName.matches('original-.+')
         && request.resource.size < 20 * 1024 * 1024
-        && (request.resource.contentType.matches('image/.*')
+        && (request.resource.contentType.matches('image/(jpeg|png|heic|heif|webp|gif)')
             || request.resource.contentType == 'application/pdf');
       allow update, delete: if false;
     }
     // Permit and license documents, keyed by location and item so the
     // opening checklist and the renewal record can point at the same file —
     // a permit obtained during setup is the same permit that expires later.
-    //
-    // Read is open to signed-in users for the same reason as work orders:
-    // Storage rules can't query Firestore, so they can't tell who has access
-    // to a given location. The Phase 7b signed-URL work covers both.
     // Read only through getPermitDocUrl, which checks the caller has the
     // brand this location belongs to.
+    //
+    // Added, never replaced (each upload has its own timestamped name), and
+    // only at a restaurant the uploader has (Dec 2026) - anyone could
+    // overwrite any location's permit before.
+    function brandOfLocation(locationId) {
+      let custom = /databases/(default)/documents/customLocations/$(locationId);
+      return firestore.exists(custom) ? firestore.get(custom).data.brandId : locationId.split('-')[0];
+    }
+    function hasLocationBrand(locationId) {
+      let me = profile();
+      return me.role in ['admin', 'executive'] || me.get('assignedWork', false) == true
+        || brandOfLocation(locationId) in me.get('permissions', {}).get('brandIds', []);
+    }
     match /permitDocs/{locationId}/{itemKey}/{fileName} {
       allow read: if false;
-      allow create, update: if live()
+      allow create: if live()
+        && resource == null
+        && hasLocationBrand(locationId)
         && request.resource.size < 20 * 1024 * 1024
-        && (request.resource.contentType.matches('image/.*')
+        && (request.resource.contentType.matches('image/(jpeg|png|heic|heif|webp|gif)')
             || request.resource.contentType == 'application/pdf');
-      allow delete: if false;
+      allow update, delete: if false;
     }
 
     // Photos on a daily checklist note (16 Oct 2026) - the broken fryer.
@@ -62,11 +80,11 @@ service firebase.storage {
       return firestore.get(/databases/(default)/documents/dailyChecklists/$(id)).data;
     }
     function hasChecklistBrand(id) {
-      let me = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
-      return me.role in ['admin', 'executive'] || checklist(id).brandId in me.get('permissions', {}).get('brandIds', []);
+      let me = profile();
+      return me.role in ['admin', 'executive', 'investor'] || investor() || checklist(id).brandId in me.get('permissions', {}).get('brandIds', []);
     }
     match /dailyChecklistPhotos/{checklistId}/{fileName} {
-      allow read: if live() && hasChecklistBrand(checklistId);
+      allow read: if liveReader() && hasChecklistBrand(checklistId);
       allow create: if live() && hasChecklistBrand(checklistId)
         && checklist(checklistId).status == 'open'
         && request.resource.size < 10 * 1024 * 1024
@@ -86,12 +104,12 @@ service firebase.storage {
     // the sweep to find everything it needs.
     match /chatAttachments/{conversationId}/{fileName} {
       // Members of that conversation only - read from the conversation itself.
-      allow read: if live()
+      allow read: if liveReader()
         && request.auth.uid in firestore.get(/databases/(default)/documents/conversations/$(conversationId)).data.memberUids;
       allow create: if live()
         && request.auth.uid in firestore.get(/databases/(default)/documents/conversations/$(conversationId)).data.memberUids
         && request.resource.size < 25 * 1024 * 1024
-        && (request.resource.contentType.matches('image/.*')
+        && (request.resource.contentType.matches('image/(jpeg|png|heic|heif|webp|gif)')
             || request.resource.contentType.matches('video/.*')
             || request.resource.contentType == 'application/pdf'
             || request.resource.contentType.matches('application/.*document.*'));
@@ -130,7 +148,9 @@ service firebase.storage {
       allow create: if live()
         && request.auth.uid == uid
         && request.resource.size < 12 * 1024 * 1024
-        && (request.resource.contentType.matches('image/.*')
+        // Photos and PDFs. octet-stream stays: some phones send HEIC photos
+        // without a type. No SVG - it can carry script.
+        && (request.resource.contentType.matches('image/(jpeg|png|heic|heif|webp|gif)')
             || request.resource.contentType == 'application/pdf'
             || request.resource.contentType == 'application/octet-stream');
       allow update, delete: if false;
@@ -156,7 +176,8 @@ service firebase.storage {
           && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('privateSpace', false) == true;
       }
       allow read, delete: if mine();
-      allow create: if mine() && request.resource.size < 50 * 1024 * 1024;
+      allow create: if mine() && request.resource.size < 50 * 1024 * 1024
+        && !request.resource.contentType.matches('image/svg.*|text/html.*|application/(x-)?javascript.*');
       allow update: if false;
     }
 

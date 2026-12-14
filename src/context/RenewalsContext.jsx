@@ -32,7 +32,7 @@ export function RenewalsProvider({ children }) {
       setItems([]);
       return;
     }
-    const seesAll = user.role === 'admin' || user.role === 'executive';
+    const seesAll = ['admin', 'executive', 'investor'].includes(user.role);
     const mine = user.permissions?.brandIds ?? [];
     if (!seesAll && mine.length === 0) {
       setItems([]);

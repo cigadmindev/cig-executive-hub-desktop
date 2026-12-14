@@ -11,7 +11,8 @@ const admin = require('firebase-admin');
 const { requireLive } = require('./caller');
 
 exports.getChatAttachmentUrl = onCall(async (request) => {
-  const me = await requireLive(request);
+  // Opening a file in a conversation they are in is only looking.
+  const me = await requireLive(request, { readOnly: true });
   const messageId = String(request.data?.messageId ?? '');
   if (!messageId) throw new HttpsError('invalid-argument', 'Which file?');
 

@@ -75,37 +75,12 @@ async function embedSignatures(originalPdfBytes, title, signatures) {
   return d.save();
 }
 
-exports.assembleSignedDocument = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (request) => {
-  await requireLive(request);
-  if (!request.auth) throw new HttpsError('unauthenticated', 'You must be signed in.');
-
-  const { orderId } = request.data || {};
-  if (!orderId) throw new HttpsError('invalid-argument', 'Which document?');
-
+// Puts the document together once everyone has signed. Shared by signing
+// (the last signature) and a manual retry.
+async function assemble(orderId) {
   const db = admin.firestore();
   const ref = db.collection(COLLECTION).doc(String(orderId));
-  const snap = await ref.get();
-  if (!snap.exists) throw new HttpsError('not-found', 'That document no longer exists.');
-
-  const order = snap.data();
-
-  // Only someone involved can trigger assembly. The last signer normally
-  // does, but the sender retrying is legitimate too.
-  const uid = request.auth.uid;
-  const involved = (order.assignedUids ?? []).includes(uid) || order.uploadedByUid === uid;
-  if (!involved) {
-    const profile = await db.collection('users').doc(uid).get();
-    if (!profile.exists || profile.data().role !== 'admin') {
-      throw new HttpsError('permission-denied', 'This document is not yours to assemble.');
-    }
-  }
-
-  // Only once everyone has signed - the server checks, not the button.
-  const signedUids = new Set((order.signatures ?? []).map((s) => s.uid));
-  if (!(order.assignedUids ?? []).length || !(order.assignedUids ?? []).every((u) => signedUids.has(u))) {
-    throw new HttpsError('failed-precondition', 'Not everyone has signed yet.');
-  }
-
+  const order = (await ref.get()).data();
   const bucket = admin.storage().bucket();
 
   // Worked out and checked here - a path outside this document's own folder
@@ -125,14 +100,90 @@ exports.assembleSignedDocument = onCall({ timeoutSeconds: 120, memory: '512MiB' 
     // one on a record any signed-in person can read is what made these
     // documents readable by everyone.
     await ref.update({ signedPath, signedFileUrl: null, signedPdfError: null });
-
     return { ok: true };
   } catch (err) {
-    // Written onto the record so the sender sees the real reason rather than
-    // a permanent "putting it together" with no explanation.
-    await ref.update({
-      signedPdfError: err.message || 'Something went wrong generating the signed document.',
-    });
-    throw new HttpsError('internal', err.message || 'Could not assemble the document.');
+    // The details go to the log; the record and the person get a plain
+    // sentence (raw errors can carry internal paths).
+    console.error('[assembleSignedDocument]', orderId, err);
+    await ref.update({ signedPdfError: 'The signed copy could not be put together. Try again.' });
+    throw new HttpsError('internal', 'Could not assemble the document.');
   }
+}
+
+exports.assembleSignedDocument = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (request) => {
+  const me = await requireLive(request);
+
+  const { orderId } = request.data || {};
+  if (!orderId) throw new HttpsError('invalid-argument', 'Which document?');
+
+  const db = admin.firestore();
+  const snap = await db.collection(COLLECTION).doc(String(orderId)).get();
+  if (!snap.exists) throw new HttpsError('not-found', 'That document no longer exists.');
+  const order = snap.data();
+
+  // Only someone involved can trigger assembly. The last signer normally
+  // does, but the sender retrying is legitimate too.
+  const uid = me.uid;
+  const involved = (order.assignedUids ?? []).includes(uid) || order.uploadedByUid === uid;
+  if (!involved && me.role !== 'admin') {
+    throw new HttpsError('permission-denied', 'This document is not yours to assemble.');
+  }
+
+  // Only once everyone has signed - the server checks, not the button.
+  const signedUids = new Set((order.signatures ?? []).map((s) => s.uid));
+  if (!(order.assignedUids ?? []).length || !(order.assignedUids ?? []).every((u) => signedUids.has(u))) {
+    throw new HttpsError('failed-precondition', 'Not everyone has signed yet.');
+  }
+  return assemble(orderId);
+});
+
+// Signing (Dec 2026). The browser used to write the signatures list itself,
+// so anyone on a document could add "signatures" for everyone else and get a
+// finished signed copy. Now the server adds only the caller's own, as
+// themselves, with the server's clock - and decides when it is complete.
+const MAX_SIGNATURE_BYTES = 700 * 1024;
+exports.signWorkOrder = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (request) => {
+  const me = await requireLive(request);
+  const { orderId, signatureImageDataUrl } = request.data || {};
+  if (!orderId) throw new HttpsError('invalid-argument', 'Which document?');
+  if (signatureImageDataUrl != null) {
+    if (typeof signatureImageDataUrl !== 'string' || !signatureImageDataUrl.startsWith('data:image/png;base64,')
+      || signatureImageDataUrl.length > MAX_SIGNATURE_BYTES) {
+      throw new HttpsError('invalid-argument', 'That signature could not be read.');
+    }
+  }
+
+  const db = admin.firestore();
+  const ref = db.collection(COLLECTION).doc(String(orderId));
+  let completed = null;
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new HttpsError('not-found', 'That document no longer exists.');
+    const data = snap.data();
+    if (!(data.assignedUids ?? []).includes(me.uid)) {
+      throw new HttpsError('permission-denied', 'You are not asked to sign this document.');
+    }
+    const signatures = data.signatures ?? [];
+    if (signatures.some((s) => s.uid === me.uid)) return;
+    const next = [
+      ...signatures,
+      { uid: me.uid, name: me.name ?? 'Unknown', signedAt: Date.now(), signatureImageDataUrl: signatureImageDataUrl ?? null },
+    ];
+    const allSigned = data.assignedUids.every((u) => next.some((s) => s.uid === u));
+    tx.update(ref, {
+      signatures: next,
+      status: allSigned ? 'completed' : 'pending',
+      completedAt: allSigned ? Date.now() : null,
+    });
+    if (allSigned) completed = { hasFile: !!(data.originalPath || data.originalFileUrl) };
+  });
+
+  if (completed?.hasFile) {
+    try {
+      await assemble(orderId);
+    } catch {
+      // Recorded on the document; the sender can retry. The signature stands.
+    }
+  }
+  return { ok: true, completed: !!completed };
 });

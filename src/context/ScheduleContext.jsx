@@ -30,7 +30,7 @@ export function ScheduleProvider({ children }) {
     // Checklist items, renewal tasks and calendar entries all live here, and
     // every one carries a location. Only the restaurants this person has -
     // before, every location's sat in every browser.
-    const seesAll = user.role === 'admin' || user.role === 'executive';
+    const seesAll = ['admin', 'executive', 'investor'].includes(user.role);
     const mine = user.permissions?.brandIds ?? [];
     if (!seesAll && mine.length === 0) {
       setEntries([]);

@@ -101,7 +101,11 @@ export function useHomeSummary() {
       // anything overdue here genuinely slipped rather than being backdated.
       const overdueItems = items.filter(lateHere);
 
-      const b = (byBrand[loc.brandId] ??= { overdue: 0, unassigned: 0, total: 0, done: 0, dueSoon: 0, openingDate: null });
+      const b = (byBrand[loc.brandId] ??= { overdue: 0, unassigned: 0, total: 0, done: 0, dueSoon: 0, openingDate: null, locations: 0, open: 0, opening: 0 });
+      // The company-wide picture (investor Home, Dec 2026).
+      b.locations += 1;
+      if (info?.operating) b.open += 1;
+      else if (openingDate && openingDate > now) b.opening += 1;
       b.overdue += overdueItems.length + timelineOverdue.length;
       // Of those, the ones nobody is assigned to (2 Nov 2026).
       const nobodyHere = [...overdueItems, ...timelineOverdue].filter((i) => assigneesOf(i).uids.length === 0).length;
@@ -396,6 +400,12 @@ export function useHomeSummary() {
         // week would under-report.
         thisWeek: thisWeekCount,
       },
+      // Across every restaurant this person can see: how many are open, how
+      // many are on the way, and how many opening items have slipped.
+      company: Object.values(byBrand).reduce(
+        (t, x) => ({ open: t.open + x.open, opening: t.opening + x.opening, late: t.late + x.overdue }),
+        { open: 0, opening: 0, late: 0 },
+      ),
     };
     // user is a dependency: without it, someone whose permissions change
     // would keep seeing the old summary until they reloaded the app.

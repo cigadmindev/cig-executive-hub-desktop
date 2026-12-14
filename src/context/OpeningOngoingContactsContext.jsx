@@ -71,7 +71,7 @@ export function OpeningOngoingContactsProvider({ children }) {
     }
     // Only the restaurants this person has. Admins and executives take the
     // lot; a manager with none takes nothing rather than everything.
-    const seesAll = user.role === 'admin' || user.role === 'executive';
+    const seesAll = ['admin', 'executive', 'investor'].includes(user.role);
     const mine = user.permissions?.brandIds ?? [];
     let source = null;
     if (watched && !homeNeedsThem) {
@@ -114,7 +114,7 @@ export function OpeningOngoingContactsProvider({ children }) {
       setAssignedToMe([]);
       return undefined;
     }
-    const seesAll = user.role === 'admin' || user.role === 'executive';
+    const seesAll = ['admin', 'executive', 'investor'].includes(user.role);
     const mine = (user.permissions?.brandIds ?? []).slice(0, 30);
     if (!seesAll && !mine.length) {
       setAssignedToMe([]);

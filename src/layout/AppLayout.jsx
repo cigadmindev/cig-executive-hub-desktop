@@ -198,7 +198,7 @@ export default function AppLayout({ children }) {
             <div style={styles.avatar}>{user?.name?.[0]?.toUpperCase() ?? '?'}</div>
             <div style={{ overflow: 'hidden', flex: 1 }}>
               <div style={styles.userName}>{user?.name}</div>
-              <div style={styles.userRole}>{isAdmin ? 'Admin' : isExecutive ? 'Executive' : 'Manager'}</div>
+              <div style={styles.userRole}>{user?.role === 'investor' ? 'Investor · view only' : isAdmin ? 'Admin' : isExecutive ? 'Executive' : 'Manager'}</div>
             </div>
             {profileNeedsAttention ? <span style={styles.navDot} /> : null}
             </NavLink>
@@ -316,7 +316,7 @@ function SlimRail({ open, onOpen, user, hasBrandAccess, byBrand, worksChecklist,
         </span>
         <span style={{ ...styles.railLabel, ...(open ? styles.railLabelOn : {}), display: 'flex', flexDirection: 'column' }}>
           <span style={styles.userName}>{user?.name}</span>
-          <span style={styles.userRole}>{isAdmin ? 'Admin' : user?.role === 'executive' ? 'Executive' : 'Manager'}</span>
+          <span style={styles.userRole}>{user?.role === 'investor' ? 'Investor · view only' : isAdmin ? 'Admin' : user?.role === 'executive' ? 'Executive' : 'Manager'}</span>
         </span>
       </NavLink>
     </div>
