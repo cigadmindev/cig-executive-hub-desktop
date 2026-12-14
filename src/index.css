@@ -1123,3 +1123,12 @@ html[data-guide-orb-away][data-guide-narrow] .hub-guide-orb { transform: scale(0
 @keyframes hubBarRise { from { opacity: 0; } to { opacity: 1; } }
 .hub-bottom-bar { transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.2, 1), opacity 0.25s ease; }
 @media (prefers-reduced-motion: reduce) { .hub-bar-rise { animation: none; } }
+
+/* Notifications (Dec 2026): the Hub Guide's panel, opened the same way -
+   out from the sidebar on a computer, up from the bottom on a phone. */
+.hub-notif-panel { animation: hubNotifIn 0.5s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.hub-notif-sheet { animation: hubNotifUp 0.5s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+@keyframes hubNotifIn { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@keyframes hubNotifUp { from { transform: translateY(105%); } to { transform: none; } }
+html[data-sheet-open] .hub-bottom-bar { transform: translateY(140px); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .hub-notif-panel, .hub-notif-sheet { animation: none; } }

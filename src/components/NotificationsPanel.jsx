@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from './Icon';
 import { useAuth } from '../context/AuthContext';
@@ -9,6 +9,7 @@ import { brands } from '../data/mockData';
 import { fmtTime } from '../lib/dates';
 import { calendarLink } from '../hooks/useHomeSummary';
 import { segTrack, segItem, segItemOn } from '../theme/segmented';
+import { useIsNarrow } from '../hooks/useIsNarrow';
 
 // Everything you have been told, everything you have done, and what everyone
 // else has been up to.
@@ -43,6 +44,20 @@ export default function NotificationsPanel({ onClose }) {
   const { getByBrand } = useCustomLocations();
   const [tab, setTab] = useState('forYou');
   const [showing, setShowing] = useState(25);
+  const isNarrow = useIsNarrow();
+
+  // Dec 2026: the same panel as the Hub Guide - beside the sidebar on a
+  // computer, a sheet from the bottom on a phone (the bar steps aside) - so
+  // the two look like one family instead of a pop-up of its own.
+  const sidebar = typeof document !== 'undefined' ? document.querySelector('[data-hub-sidebar]') : null;
+  const dockLeft = sidebar ? Math.round(sidebar.getBoundingClientRect().right) + 14 : 92;
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-sheet-open', '');
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => { root.removeAttribute('data-sheet-open'); window.removeEventListener('keydown', onKey); };
+  }, [onClose]);
 
   // A location's restaurant, so a sign-off links to the checklist it is on
   // rather than dropping someone on the calendar to find it.
@@ -92,17 +107,31 @@ export default function NotificationsPanel({ onClose }) {
   });
 
   return (
-    <div data-modal="" style={styles.backdrop} onClick={onClose}>
-      <div data-sheet="" style={styles.panel} onClick={(e) => e.stopPropagation()}>
+    <>
+      <div style={isNarrow ? styles.scrimNarrow : styles.scrim} onClick={onClose} aria-hidden="true" />
+      <section
+        aria-label="Notifications"
+        className={isNarrow ? 'hub-notif-sheet' : 'hub-notif-panel'}
+        data-guide-panel=""
+        data-sheet={isNarrow ? '' : undefined}
+        style={isNarrow ? { ...styles.panel, ...styles.panelNarrow } : { ...styles.panel, left: dockLeft }}
+      >
+        {isNarrow ? (
+          <button style={styles.grabber} onClick={onClose} aria-label="Close notifications"><span style={styles.grabberBar} /></button>
+        ) : null}
         <div style={styles.head}>
-          <span style={styles.title}>Notifications</span>
+          <span style={styles.headIcon}><Icon name="bell" size={18} color="var(--neon)" /></span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={styles.title}>Notifications</div>
+            <div style={styles.sub}>Everything sent to you, and what's going on</div>
+          </div>
           {tab === 'forYou' && unreadCount > 0 ? (
             <button style={styles.linkButton} onClick={markAllRead}>
               Mark all read
             </button>
           ) : null}
           <button style={styles.close} onClick={onClose} aria-label="Close">
-            <Icon name="close" size={16} />
+            <Icon name="close" size={15} />
           </button>
         </div>
 
@@ -175,8 +204,8 @@ export default function NotificationsPanel({ onClose }) {
             </>
           )}
         </div>
-      </div>
-    </div>
+      </section>
+    </>
   );
 }
 
@@ -213,15 +242,26 @@ const styles = {
   },
   // Glass (Nov 2026): a sheet down the right-hand side, like the Mac's
   // Notification Centre - full height, so more fits without scrolling.
-  backdrop: { position: 'fixed', inset: 0, background: 'rgba(20,24,32,0.24)', zIndex: 300, display: 'flex', alignItems: 'stretch', justifyContent: 'flex-end', padding: 'calc(14px + env(safe-area-inset-top, 0px)) 14px calc(14px + env(safe-area-inset-bottom, 0px))', boxSizing: 'border-box' },
+  // Like the Hub Guide: no frosted shade on a computer, just a click-away.
+  scrim: { position: 'fixed', inset: 0, zIndex: 295, background: 'rgba(20,24,32,0.06)' },
+  scrimNarrow: { position: 'fixed', inset: 0, zIndex: 295, background: 'rgba(20,24,32,0.12)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)', animation: 'hubFade 0.25s ease' },
   // The edge and its highlight follow the theme (Nov 2026): a bright rim in
   // light mode, a faint one in dark instead of a hard white line.
-  panel: { width: 'min(440px, 100%)', display: 'flex', flexDirection: 'column', background: 'linear-gradient(160deg, rgba(var(--paper-rgb), 0.92), rgba(var(--paper-rgb), 0.84))', WebkitBackdropFilter: 'blur(30px) saturate(180%)', backdropFilter: 'blur(30px) saturate(180%)', border: '1px solid var(--glass-border)', borderRadius: 26, boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, calc(var(--bar-rim, 1) * 0.7)), 0 24px 60px rgba(10, 14, 22, 0.28)', overflow: 'hidden' },
+  // The Guide panel's shape and glass (HubGuide.jsx s.panel).
+  panel: {
+    position: 'fixed', top: 14, bottom: 14, width: 400, maxWidth: 'calc(100vw - 120px)', zIndex: 300,
+    display: 'flex', flexDirection: 'column', borderRadius: 26, background: 'var(--bg-sidebar)', border: '1px solid var(--glass-edge)', overflow: 'hidden',
+  },
+  panelNarrow: { left: 0, right: 0, width: 'auto', maxWidth: 'none', top: 'calc(70px + env(safe-area-inset-top, 0px))', bottom: 0, borderRadius: '30px 30px 0 0', paddingBottom: 'env(safe-area-inset-bottom, 0px)' },
+  grabber: { alignSelf: 'center', width: 64, height: 22, border: 0, background: 'none', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 },
+  grabberBar: { width: 40, height: 5, borderRadius: 3, background: 'var(--text-quaternary)' },
+  headIcon: { width: 40, height: 40, borderRadius: 20, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'color-mix(in srgb, var(--neon) 14%, transparent)' },
+  sub: { fontSize: 12, color: 'var(--text-tertiary)' },
 
-  head: { display: 'flex', alignItems: 'center', gap: 12, padding: '20px 16px 14px 22px' },
-  title: { flex: 1, fontSize: 24, fontWeight: 800, letterSpacing: -0.6, color: 'var(--text-primary)' },
+  head: { display: 'flex', alignItems: 'center', gap: 12, padding: '14px 14px 12px 16px', borderBottom: '1px solid var(--border)', marginBottom: 10 },
+  title: { fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' },
   linkButton: { background: 'none', border: 'none', padding: 0, color: 'var(--neon)', fontSize: 14, fontWeight: 600, cursor: 'pointer' },
-  close: { width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(var(--ink-rgb), 0.06)', border: 'none', borderRadius: 17, padding: 0, color: 'var(--text-secondary)', fontSize: 13, cursor: 'pointer' },
+  close: { width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(var(--paper-rgb), 0.4)', border: '1px solid var(--border)', borderRadius: 17, padding: 0, color: 'var(--text-secondary)', fontSize: 13, cursor: 'pointer', flexShrink: 0 },
 
   tabs: { ...segTrack, display: 'flex', margin: '0 18px 10px' },
   tab: { ...segItem, flex: 1, justifyContent: 'center', minHeight: 32, height: 32, fontSize: 13 },
