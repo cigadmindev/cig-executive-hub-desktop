@@ -185,12 +185,12 @@ function GuideInner() {
       return undefined;
     }
 
-    // On a computer (smoothed Dec 2026). Giving the panel its room means the
-    // whole glass page is laid out and painted again, which is slow. So
-    // nothing waits on it while things move: opening, the page just slides
-    // over (a transform, no layout) while the panel slides out and the orb
-    // flies; only once everything has landed does the page actually take its
-    // narrower width. Closing runs the other way round.
+    // On a computer (smoothed Dec 2026, order set by Brenner): the page
+    // makes room FIRST - it takes its narrower width while held still, then
+    // slides over - and only once it has settled does the panel slide out and
+    // the orb fly in. Closing runs backwards: panel and orb first, then the
+    // page takes its room back. Re-laying out the glass page is the slow step,
+    // so it always happens while nothing else is moving.
     const home = [...document.querySelectorAll('[data-guide-orb]')].find((el) => el.offsetParent !== null);
     const homeRect = home?.getBoundingClientRect();
     const sidebar = document.querySelector('[data-hub-sidebar]');
@@ -201,42 +201,53 @@ function GuideInner() {
     const panelOrb = { x: left + 17, y: 29, s: 40 };
     const homeOrb = homeRect ? { x: homeRect.left, y: homeRect.top, s: homeRect.width } : null;
     const moving = !reduce && !first;
+    const PAGE_MS = 380;
     let timer = 0, raf = 0;
+
+    // Change the page's width while holding it where it was, then (two
+    // frames later, after the slow paint) let it slide to its new place.
+    const resizePage = (on, then) => {
+      const before = content?.getBoundingClientRect().left ?? 0;
+      root.style.setProperty('--guide-push', on ? push + 'px' : '0px');
+      const shift = content ? before - content.getBoundingClientRect().left : 0;
+      if (!content || !shift) { then(); return; }
+      content.style.transform = `translateX(${shift}px)`;
+      raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => {
+        content.style.transform = '';
+        content.animate([{ transform: `translateX(${shift}px)` }, { transform: 'none' }], { duration: PAGE_MS, easing: ease });
+        timer = setTimeout(then, PAGE_MS - 60);
+      }); });
+    };
 
     if (open) {
       root.setAttribute('data-guide-open', '');
       root.setAttribute('data-guide-orb-away', '');
       setDockLeft(left);
-      setPanelShown(true);
-      setHeadOrbShown(!moving || !homeOrb);
-      if (moving && homeOrb) setFlight({ from: homeOrb, to: panelOrb, opening: true, id: Date.now() });
-      if (moving && content) {
-        content.animate([{ transform: 'none' }, { transform: `translateX(${push}px)` }], { duration: 480, easing: ease, fill: 'forwards' });
-        timer = setTimeout(() => {
-          root.style.setProperty('--guide-push', push + 'px');
-          content.getAnimations().forEach((a) => a.cancel());
-        }, 500);
-      } else {
+      if (!moving) {
         root.style.setProperty('--guide-push', push + 'px');
+        setPanelShown(true);
+        setHeadOrbShown(true);
+      } else {
+        // The orb stays home until the page has made room.
+        root.removeAttribute('data-guide-orb-away');
+        resizePage(true, () => {
+          root.setAttribute('data-guide-orb-away', '');
+          setPanelShown(true);
+          if (homeOrb) setFlight({ from: homeOrb, to: panelOrb, opening: true, id: Date.now() });
+          else setHeadOrbShown(true);
+        });
       }
     } else {
       root.removeAttribute('data-guide-open');
       setPanelShown(false);
       setHeadOrbShown(false);
-      if (moving && homeOrb) setFlight({ from: panelOrb, to: homeOrb, opening: false, id: Date.now() });
-      else root.removeAttribute('data-guide-orb-away');
-      if (moving && content) {
-        // Back to full width while held in place, then slide home.
-        timer = setTimeout(() => {
-          content.style.transform = `translateX(${push}px)`;
-          root.style.setProperty('--guide-push', '0px');
-          raf = requestAnimationFrame(() => requestAnimationFrame(() => {
-            content.style.transform = '';
-            content.animate([{ transform: `translateX(${push}px)` }, { transform: 'none' }], { duration: 480, easing: ease });
-          }));
-        }, 360);
-      } else {
+      if (!moving) {
+        root.removeAttribute('data-guide-orb-away');
         root.style.setProperty('--guide-push', '0px');
+      } else {
+        if (homeOrb) setFlight({ from: panelOrb, to: homeOrb, opening: false, id: Date.now() });
+        else root.removeAttribute('data-guide-orb-away');
+        timer = setTimeout(() => resizePage(false, () => {}), 420);
       }
     }
     return () => { clearTimeout(timer); cancelAnimationFrame(raf); };
