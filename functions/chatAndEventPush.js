@@ -25,6 +25,8 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
  * double-send to everyone whose token did work.
  */
 async function sendToTokens(tokens, title, body) {
+  // The new iPhone app (Dec 2026) - straight from Apple.
+  await require('./apns').sendApns(tokens, title, body);
   const valid = tokens.filter((t) => typeof t === 'string' && t.startsWith('ExponentPushToken'));
   if (valid.length === 0) return;
 

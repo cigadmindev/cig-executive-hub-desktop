@@ -72,7 +72,7 @@ service cloud.firestore {
         'General Manager': 'gm', 'Assistant Manager': 'agm', 'Kitchen Manager': 'km', 'Executive Chef': 'chef',
         'Sous Chef': 'sous', 'Catering & Events': 'catering', 'IT & Training': 'it', 'Marketing': 'marketing',
         'Communications': 'marketing', 'Videographer': 'video', 'HR': 'hr', 'Real Estate': 'realestate',
-        'Investor': 'investor'
+        'Investor': 'investor', 'App Review': 'review'
       };
     }
     // The Daily checklists column (14 Oct 2026), read live like the
@@ -129,19 +129,19 @@ service cloud.firestore {
     }
     // Device requests: View sees every request, Approve decides.
     function deviceLevel() {
-      return colLevel('deviceRequests', { 'coo': 'approve', 'it': 'view', 'investor': 'view', 'marketing': 'none', 'video': 'none', 'realestate': 'none', '*': 'ask' });
+      return colLevel('deviceRequests', { 'coo': 'approve', 'review': 'none', 'it': 'view', 'investor': 'view', 'marketing': 'none', 'video': 'none', 'realestate': 'none', '*': 'ask' });
     }
     // Catering: View sees and adds at their places, Claim works them.
     function cateringLevel() {
-      return colLevel('catering', { 'catering': 'claim', 'financials': 'none', 'marketing': 'none', 'video': 'none', 'hr': 'none', 'realestate': 'none', '*': 'view' });
+      return colLevel('catering', { 'catering': 'claim', 'review': 'none', 'financials': 'none', 'marketing': 'none', 'video': 'none', 'hr': 'none', 'realestate': 'none', '*': 'view' });
     }
     // Availability: Team sees the team, Approve decides time off.
     function availabilityLevel() {
-      return colLevel('availability', { 'coo': 'approve', 'owner': 'team', 'financials': 'team', 'culinary': 'team', 'beverage': 'team', 'gm': 'team', 'it': 'team', 'hr': 'team', 'investor': 'team', 'marketing': 'none', 'video': 'none', 'realestate': 'none', '*': 'own' });
+      return colLevel('availability', { 'coo': 'approve', 'review': 'none', 'owner': 'team', 'financials': 'team', 'culinary': 'team', 'beverage': 'team', 'gm': 'team', 'it': 'team', 'hr': 'team', 'investor': 'team', 'marketing': 'none', 'video': 'none', 'realestate': 'none', '*': 'own' });
     }
     // Event requests: Approve decides.
     function eventsLevel() {
-      return colLevel('eventRequests', { 'coo': 'approve', '*': 'ask' });
+      return colLevel('eventRequests', { 'coo': 'approve', 'review': 'none', '*': 'ask' });
     }
     // Renewals: Full does the renewal work.
     function renewalsLevel() {
@@ -160,7 +160,7 @@ service cloud.firestore {
     }
     // Systems Help: Handle sees and works every request.
     function systemsLevel() {
-      return colLevel('systemsHelp', { 'it': 'handle', '*': 'raise' });
+      return colLevel('systemsHelp', { 'it': 'handle', 'review': 'none', '*': 'raise' });
     }
 
     // Finance is a job, not a role - Sam is an executive whose job is
@@ -716,7 +716,9 @@ service cloud.firestore {
       // Started by you, with you in it.
       allow create: if isSignedIn()
         && request.auth.uid in request.resource.data.memberUids
-        && request.resource.data.createdBy == request.auth.uid;
+        && request.resource.data.createdBy == request.auth.uid
+        // Apple's reviewer can't start a conversation with real staff.
+        && matrixRow() != 'review';
       // Members only move the "last message" line and their own read marker -
       // nobody can add people, remove them, or rename it behind their backs.
       allow update: if isSignedIn() && request.auth.uid in resource.data.memberUids
@@ -743,6 +745,7 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && request.resource.data.senderUid == request.auth.uid
         && request.auth.uid in convo(request.resource.data.conversationId).memberUids
+        && matrixRow() != 'review'
         && request.resource.data.memberUids == convo(request.resource.data.conversationId).memberUids
         && noFileLink();
       // The sender can edit their own message. Everyone in the conversation can
@@ -959,7 +962,8 @@ service cloud.firestore {
     // location's contacts sat in every browser.
 
     match /openingOngoingContacts/{id} {
-      allow read: if isAdminOrExecutive() || (isSignedIn() && resource.data.brandId in myBrands());
+      // Not Apple's reviewer (vendor account numbers).
+      allow read: if isAdminOrExecutive() || (isSignedIn() && resource.data.brandId in myBrands() && matrixRow() != 'review');
       // Seeding writes the standard list as whoever opens the screen, so
       // create stays open to anyone with that restaurant.
       allow create: if (isAdminOrExecutive() || (isSignedIn() && request.resource.data.brandId in myBrands()))

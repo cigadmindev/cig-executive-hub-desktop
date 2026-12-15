@@ -1,3 +1,4 @@
+import { rowForJob } from '../data/accessMatrix';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { personColor } from '../lib/personColor';
 import { usePageWidth } from '../hooks/usePageWidth';
@@ -309,7 +310,8 @@ export default function MessagesScreen() {
             // instead of "+ New group" on a row of its own (15 Oct 2026).
             extras={canGroup ? <button style={isNarrow ? { ...styles.ghostAction, padding: '9px 14px', fontSize: 14.5, minHeight: 42 } : styles.ghostAction} onClick={() => openPicker('group')}>{isNarrow ? '+ Group' : '+ New group'}</button> : null}
             phoneExtras="inline"
-            actionLabel={isNarrow ? '+ New' : '+ New message'}
+            // Apple's reviewer login reads only (Dec 2026).
+            actionLabel={rowForJob(user?.job)?.id === 'review' ? undefined : isNarrow ? '+ New' : '+ New message'}
             onAction={() => openPicker('dm')}
           />
         </div>

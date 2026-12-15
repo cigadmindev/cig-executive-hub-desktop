@@ -34,12 +34,14 @@ export const JOB_OPTIONS = [
   'HR',
   'Real Estate',
   'Investor',
+  // Apple's App Store reviewer (Dec 2026), view only.
+  'App Review',
 ];
 
 // The same list, under the name the event request form uses: ticking a title
 // there loops in whoever holds it.
 // Not investors (5 Dec 2026): they look, they aren't brought in to work events.
-export const EVENT_NEEDS_OPTIONS = JOB_OPTIONS.filter((j) => j !== 'Investor');
+export const EVENT_NEEDS_OPTIONS = JOB_OPTIONS.filter((j) => j !== 'Investor' && j !== 'App Review');
 
 
 export function EventRequestsProvider({ children }) {

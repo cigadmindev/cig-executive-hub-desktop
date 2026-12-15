@@ -210,6 +210,8 @@ async function notifyPeople(people, title, body, opts = {}) {
   await batch.commit();
 
   await push(wanted.map((p) => p.pushToken).filter(Boolean), title, body, { path });
+  // The new iPhone app (Dec 2026) - straight from Apple.
+  await require('./apns').sendApns(wanted.map((p) => p.pushToken).filter(Boolean), title, body, { path });
 
   for (const p of wanted) {
     if (!p.email || emailLater || quiet || !emailsNow(p, speed) || throttled.has(p.uid)) continue;

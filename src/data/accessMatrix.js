@@ -68,6 +68,11 @@ export const ROWS = [
   // look-only level; the receipts they can read through the Investor job in
   // firestore.rules and expenses.js, not this column.
   { id: 'investor', label: 'Investor', jobs: ['Investor'], d: r('all', ALL, 'view', 'full', 'view', 'view', 'full', 'team', 'all', 'own', 'view', 'ask', 'view', 'raise', 'read', 'read', 'none') },
+  // Apple's App Store reviewer (Dec 2026): a look-around login at one
+  // location. Nothing financial, no folders or documents, no contacts or
+  // catering (people's details), no requests, no messaging (blocked in
+  // firestore.rules too). Kept as a ghost login so nobody sees it in lists.
+  { id: 'review', label: 'App Review (view only)', jobs: ['App Review'], d: r('own', [], 'view', 'none', 'view', 'none', 'full', 'none', 'none', 'none', 'none', 'none', 'none', 'none', 'read', 'read', 'none', 'Apple App Store reviewer: looks around one location, changes nothing') },
 ];
 
 // Brought up to date 14 Oct 2026: the Daily checklists column (GMs,

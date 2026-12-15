@@ -146,7 +146,7 @@ function applyJobs(c = {}) {
   const aliases = c.aliases ?? {};
   setJobAliases(aliases);
   refill(JOB_OPTIONS, [...DEFAULTS.jobs, ...Object.keys(aliases).filter((j) => !DEFAULTS.jobs.includes(j))]);
-  refill(EVENT_NEEDS_OPTIONS, JOB_OPTIONS.filter((j) => j !== 'Investor'));
+  refill(EVENT_NEEDS_OPTIONS, JOB_OPTIONS.filter((j) => j !== 'Investor' && j !== 'App Review'));
 }
 
 // Your own Guide answers go after the built-in ones, so they're found the

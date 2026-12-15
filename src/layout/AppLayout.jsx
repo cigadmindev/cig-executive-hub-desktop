@@ -2,7 +2,7 @@ import ViewAsBar from '../components/ViewAsBar';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import UpdateBanner from '../components/UpdateBanner';
 import NotificationsPanel, { NotificationsBell } from '../components/NotificationsPanel';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Toaster, prefersReducedMotion } from '../components/Motion';
 import { useAuth } from '../context/AuthContext';
 import { useChat } from '../context/ChatContext';
@@ -16,6 +16,7 @@ import { useAccessRequests } from '../context/AccessRequestsContext';
 import { useExpenses } from '../context/ExpensesContext';
 import { brands } from '../data/mockData';
 import { useHubConfig } from '../context/HubConfigContext';
+import { registerPush } from '../native/push';
 import Icon from '../components/Icon';
 import BottomBar from './BottomBar';
 import HubGuide from '../guide/HubGuide';
@@ -38,6 +39,16 @@ export default function AppLayout({ children }) {
   useHubConfig();
   // Signed in: a quick tip if this browser isn't Chrome (Dec 2026).
   useEffect(() => { chromeTip(); }, []);
+  // iPhone app: notifications (Dec 2026). A tapped notification opens its page.
+  // realUser, so 'View as' never saves this phone onto someone else.
+  const { realUser: pushUser } = useAuth();
+  const goTo = useNavigate();
+  useEffect(() => { registerPush(pushUser?.uid); }, [pushUser?.uid]);
+  useEffect(() => {
+    const open = (e) => { if (typeof e.detail === 'string' && e.detail.startsWith('/')) goTo(e.detail); };
+    window.addEventListener('hub:open', open);
+    return () => window.removeEventListener('hub:open', open);
+  }, [goTo]);
   // Half-screen windows (Nov 2026): the sidebar is a slim strip of icons and
   // restaurant dots, and slides out in full when you point at it or click it.
   // One strip that widens in place: its icons never move, the names fade in
