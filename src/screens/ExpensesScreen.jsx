@@ -1,3 +1,4 @@
+import { archivedBrands } from '../data/hubConfig';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import RequestPage, { Pill, detailStyles as d } from '../components/RequestPage';
 import { useIsNarrow } from '../hooks/useIsNarrow';
@@ -47,6 +48,7 @@ export default function ExpensesScreen() {
     submitReceipt, editReceipt, recodeReceipt, voidReceipt, isEditable, getImageUrls,
     downloadReport, rebuildPeriod, movePeriod, addAccount, setAccountRetired,
     entities, myDefaultEntity, defaults, addEntity, setDefaultEntity,
+    renameAccount, renumberAccount, editEntity, setEntityRetired, renumberEntity,
   } = useExpenses();
 
   const isAdmin = user?.role === 'admin';
@@ -596,6 +598,8 @@ export default function ExpensesScreen() {
           onClose={() => setManaging(false)}
           addAccount={addAccount}
           setAccountRetired={setAccountRetired}
+          renameAccount={renameAccount}
+          renumberAccount={renumberAccount}
         />
       ) : null}
       {managingEntities ? (
@@ -608,6 +612,10 @@ export default function ExpensesScreen() {
           onClose={() => setManagingEntities(false)}
           addEntity={addEntity}
           setDefaultEntity={setDefaultEntity}
+          editEntity={editEntity}
+          setEntityRetired={setEntityRetired}
+          renumberEntity={renumberEntity}
+          confirm={confirm}
         />
       ) : null}
       {dialogNode}
@@ -945,7 +953,31 @@ function MoveModal({ receipt, periods, busy, onClose, onMove }) {
   );
 }
 
-function ManageAccounts({ accounts, notify, confirm, onClose, addAccount, setAccountRetired }) {
+// One row being changed: { code, mode: 'name' | 'number', value }. Used by
+// both lists below (Dec 2026).
+function InlineEdit({ edit, setEdit, onSave, placeholder }) {
+  return (
+    <span style={{ display: 'flex', gap: 6, flex: '1 1 100%', alignItems: 'center' }}>
+      <input autoFocus style={{ ...styles.input, flex: 1, margin: 0 }} value={edit.value} placeholder={placeholder}
+        onChange={(e) => setEdit({ ...edit, value: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') onSave(); if (e.key === 'Escape') setEdit(null); }} />
+      <button style={d.ghost} onClick={() => setEdit(null)}>Cancel</button>
+      <button data-primary="" style={d.primary} disabled={!edit.value.trim()} onClick={onSave}>Save</button>
+    </span>
+  );
+}
+
+function ManageAccounts({ accounts, notify, confirm, onClose, addAccount, setAccountRetired, renameAccount, renumberAccount }) {
+  const [edit, setEdit] = useState(null);
+  const saveEdit = async () => {
+    try {
+      if (edit.mode === 'name') await renameAccount(edit.code, edit.value);
+      else {
+        await renumberAccount(edit.code, edit.value);
+        notify('New number saved', `${edit.value.trim()} takes over for new receipts. ${edit.code} stays, closed, on receipts already filed under it.`);
+      }
+      setEdit(null);
+    } catch (err) { notify('Nothing was changed', plainError(err)); }
+  };
   const headings = [...new Set(accounts.map((a) => a.heading))];
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -971,7 +1003,7 @@ function ManageAccounts({ accounts, notify, confirm, onClose, addAccount, setAcc
           <h2 style={styles.modalTitle}>Accounts</h2>
           <button style={styles.close} aria-label="Close" onClick={onClose}><Icon name="close" size={16} /></button>
         </div>
-        <p style={styles.small}>Sam's accounts, in his order. A retired account can't be picked for new receipts but stays on old receipts and reports.</p>
+        <p style={styles.small}>Sam's accounts, in his order. Rename one, give it a new number, or close it. A closed account can't be picked for new receipts but stays on old receipts and reports.</p>
         <div style={styles.addAccountRow}>
           <input style={{ ...styles.input, flex: '0 0 90px' }} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Code" aria-label="Account code" />
           <input style={{ ...styles.input, flex: '1 1 160px' }} value={name} onChange={(e) => setName(e.target.value)} placeholder="Account name" aria-label="Account name" />
@@ -986,22 +1018,28 @@ function ManageAccounts({ accounts, notify, confirm, onClose, addAccount, setAcc
               <p style={styles.pickHead}>{h}</p>
               {accounts.filter((a) => a.heading === h).map((a) => (
                 <div key={a.code} style={{ ...styles.pastRow, opacity: a.retired ? 0.5 : 1 }}>
-                  <span style={{ flex: 1, fontSize: 13 }}><span style={styles.pickCode}>{a.code}</span> {a.name}{a.retired ? ' · retired' : ''}</span>
+                  {edit?.code === a.code ? (
+                    <InlineEdit edit={edit} setEdit={setEdit} onSave={saveEdit} placeholder={edit.mode === 'name' ? 'New name' : 'New number, e.g. 7261'} />
+                  ) : (<>
+                  <span style={{ flex: 1, fontSize: 13, minWidth: 160 }}><span style={styles.pickCode}>{a.code}</span> {a.name}{a.retired ? (a.replacedBy ? ' · closed, now ' + a.replacedBy : ' · closed') : ''}</span>
+                  {!a.retired ? <button style={d.ghost} onClick={() => setEdit({ code: a.code, mode: 'name', value: a.name })}>Rename</button> : null}
+                  {!a.retired ? <button style={d.ghost} onClick={() => setEdit({ code: a.code, mode: 'number', value: '' })}>New number</button> : null}
                   <button
                     style={d.ghost}
                     onClick={() =>
                       a.retired
                         ? setAccountRetired(a.code, false).catch((err) => notify('Nothing was changed', plainError(err)))
                         : confirm({
-                            title: `Retire ${a.code} · ${a.name}?`,
-                            body: 'Nobody can pick it for a new receipt. Receipts and reports that already use it keep it.',
-                            confirmLabel: 'Retire',
+                            title: `Close ${a.code} · ${a.name}?`,
+                            body: 'Nobody can pick it for a new receipt. Receipts and reports that already use it keep it. You can reopen it any time.',
+                            confirmLabel: 'Close account',
                             onConfirm: () => setAccountRetired(a.code, true).catch((err) => notify('Nothing was changed', plainError(err))),
                           })
                     }
                   >
-                    {a.retired ? 'Reopen' : 'Retire'}
+                    {a.retired ? 'Reopen' : 'Close'}
                   </button>
+                  </>)}
                 </div>
               ))}
             </div>
@@ -1015,9 +1053,23 @@ function ManageAccounts({ accounts, notify, confirm, onClose, addAccount, setAcc
 // Sam's entity numbers and each person's default (12 Oct 2026). An entity
 // is tied to one Hub location; a receipt filed at that location carries its
 // number. Every person's receipts start on their default; they can change it.
-function ManageEntities({ entities, defaults, locations, people, notify, onClose, addEntity, setDefaultEntity }) {
+function ManageEntities({ entities, defaults, locations, people, notify, onClose, addEntity, setDefaultEntity, editEntity, setEntityRetired, renumberEntity, confirm }) {
   const places = [{ id: 'corporate', label: 'Corporate' }, ...locations];
-  const placeName = (id) => places.find((p) => p.id === id)?.label ?? id;
+  // A location that's gone (Blutos Starkville) still shows by name.
+  const placeName = (id) => places.find((p) => p.id === id)?.label
+    ?? (() => { const b = archivedBrands.find((x) => (x.locations ?? []).some((l) => l.id === id)); return b ? b.name + ' · ' + b.locations.find((l) => l.id === id).name + ' (closed)' : id; })();
+  const [edit, setEdit] = useState(null); // { code, mode: 'name' | 'number' | 'move', value }
+  const saveEdit = async () => {
+    try {
+      if (edit.mode === 'name') await editEntity(edit.code, { name: edit.value });
+      else if (edit.mode === 'move') await editEntity(edit.code, { locationId: edit.value });
+      else {
+        await renumberEntity(edit.code, edit.value);
+        notify('New number saved', `${edit.value.trim()} takes over at ${placeName(entities.find((e) => e.code === edit.code)?.locationId)}, and everyone who started on ${edit.code} now starts on it. Receipts already filed keep ${edit.code}.`);
+      }
+      setEdit(null);
+    } catch (err) { notify('Nothing was changed', plainError(err)); }
+  };
   const free = places.filter((p) => !entities.some((e) => e.locationId === p.id && !e.retired));
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -1049,10 +1101,33 @@ function ManageEntities({ entities, defaults, locations, people, notify, onClose
         </div>
         <div style={styles.accountsScroll}>
           <p style={styles.pickHead}>Entity numbers</p>
-          {live.map((e) => (
-            <div key={e.code} style={styles.pastRow}>
-              <span style={{ flex: 1, fontSize: 13 }}><span style={styles.pickCode}>{e.code}</span> {e.name}</span>
-              <span style={styles.muted}>{placeName(e.locationId)}</span>
+          <p style={{ ...styles.small, margin: '0 4px 6px' }}>Rename one, move it to another location (Blutos → Cajun Depot), give it a new number, or close it. Receipts already filed keep the number they were filed with.</p>
+          {[...live, ...entities.filter((e) => e.retired)].map((e) => (
+            <div key={e.code} style={{ ...styles.pastRow, opacity: e.retired ? 0.5 : 1 }}>
+              {edit?.code === e.code && edit.mode === 'move' ? (
+                <span style={{ display: 'flex', gap: 6, flex: '1 1 100%', alignItems: 'center' }}>
+                  <select autoFocus style={{ ...styles.input, flex: 1, margin: 0 }} value={edit.value} onChange={(ev) => setEdit({ ...edit, value: ev.target.value })} aria-label="Move to location">
+                    <option value="">Move to…</option>
+                    {places.filter((p) => p.id !== e.locationId && !entities.some((x) => x.locationId === p.id && !x.retired)).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                  </select>
+                  <button style={d.ghost} onClick={() => setEdit(null)}>Cancel</button>
+                  <button data-primary="" style={d.primary} disabled={!edit.value} onClick={saveEdit}>Move</button>
+                </span>
+              ) : edit?.code === e.code ? (
+                <InlineEdit edit={edit} setEdit={setEdit} onSave={saveEdit} placeholder={edit.mode === 'name' ? 'New name' : 'New number, e.g. 205'} />
+              ) : (<>
+                <span style={{ flex: 1, fontSize: 13, minWidth: 160 }}><span style={styles.pickCode}>{e.code}</span> {e.name}{e.retired ? (e.replacedBy ? ' · closed, now ' + e.replacedBy : ' · closed') : ''}<br /><span style={styles.muted}>{placeName(e.locationId)}</span></span>
+                {!e.retired ? <>
+                  <button style={d.ghost} onClick={() => setEdit({ code: e.code, mode: 'name', value: e.name })}>Rename</button>
+                  <button style={d.ghost} onClick={() => setEdit({ code: e.code, mode: 'move', value: '' })}>Move</button>
+                  <button style={d.ghost} onClick={() => setEdit({ code: e.code, mode: 'number', value: '' })}>New number</button>
+                </> : null}
+                <button style={d.ghost} onClick={() => (e.retired
+                  ? Promise.resolve().then(() => setEntityRetired(e.code, false)).catch((err) => notify('Nothing was changed', plainError(err)))
+                  : confirm({ title: `Close entity ${e.code} · ${e.name}?`, body: 'New receipts at ' + placeName(e.locationId) + " won't carry it. Receipts already filed keep it. You can reopen it any time.", confirmLabel: 'Close entity', onConfirm: () => Promise.resolve().then(() => setEntityRetired(e.code, true)).catch((err) => notify('Nothing was changed', plainError(err))) }))}>
+                  {e.retired ? 'Reopen' : 'Close'}
+                </button>
+              </>)}
             </div>
           ))}
           <div style={{ ...styles.addAccountRow, marginTop: 8 }}>

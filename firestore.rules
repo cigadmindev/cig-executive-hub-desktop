@@ -464,7 +464,7 @@ service cloud.firestore {
     match /expenseAccounts/{code} {
       allow read: if isSignedIn();
       allow create, update: if (isAdmin() || isFinance())
-        && request.resource.data.keys().hasOnly(['code', 'name', 'heading', 'headingOrder', 'order', 'retired', 'addedByName', 'addedAt', 'retiredByName', 'retiredAt'])
+        && request.resource.data.keys().hasOnly(['code', 'name', 'heading', 'headingOrder', 'order', 'retired', 'addedByName', 'addedAt', 'retiredByName', 'retiredAt', 'editedByName', 'editedAt', 'replaces', 'replacedBy'])
         && request.resource.data.name is string && request.resource.data.name.size() > 0
         && request.resource.data.heading is string;
       allow delete: if false;
@@ -476,7 +476,7 @@ service cloud.firestore {
     match /expenseEntities/{code} {
       allow read: if isSignedIn();
       allow create, update: if (isAdmin() || isFinance())
-        && request.resource.data.keys().hasOnly(['code', 'name', 'locationId', 'order', 'retired', 'addedByName', 'addedAt'])
+        && request.resource.data.keys().hasOnly(['code', 'name', 'locationId', 'order', 'retired', 'addedByName', 'addedAt', 'retiredByName', 'retiredAt', 'editedByName', 'editedAt', 'replaces', 'replacedBy'])
         && request.resource.data.code == code
         && request.resource.data.name is string && request.resource.data.name.size() > 0
         && request.resource.data.locationId is string && request.resource.data.locationId.size() > 0;

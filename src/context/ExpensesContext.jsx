@@ -381,6 +381,64 @@ export function ExpensesProvider({ children }) {
   const setAccountRetired = (code, retired) =>
     updateDoc(doc(db, 'expenseAccounts', code), retired ? { retired: true, retiredByName: user?.name ?? null, retiredAt: Date.now() } : { retired: false });
 
+  // Rename an account (Dec 2026). The number stays; receipts already filed
+  // under it show the new name.
+  const renameAccount = (code, name) => {
+    const n = String(name).trim();
+    if (!n) throw new Error('Give it a name.');
+    return updateDoc(doc(db, 'expenseAccounts', code), { name: n, editedByName: user?.name ?? null, editedAt: Date.now() });
+  };
+  // A new number for an account (Dec 2026). The number is how the books know
+  // it, so the old one is kept, retired, on every receipt already filed
+  // under it; the new one takes its place for new receipts.
+  const renumberAccount = async (oldCode, newCode) => {
+    const c = String(newCode).trim();
+    const old = accounts.find((a) => a.code === oldCode);
+    if (!old) throw new Error('That account is no longer on the list.');
+    if (!/^[0-9][0-9A-Za-z-]{1,15}$/.test(c)) throw new Error('Use the account number from the books, e.g. 7260.');
+    if (accounts.some((a) => a.code === c)) throw new Error('Account ' + c + ' is already on the list.');
+    await setDoc(doc(db, 'expenseAccounts', c), {
+      code: c, name: old.name, heading: old.heading, headingOrder: old.headingOrder ?? 99, order: old.order ?? 0,
+      retired: false, replaces: oldCode, addedByName: user?.name ?? null, addedAt: Date.now(),
+    });
+    await updateDoc(doc(db, 'expenseAccounts', oldCode), { retired: true, replacedBy: c, retiredByName: user?.name ?? null, retiredAt: Date.now() });
+  };
+
+  // Entities (Dec 2026, Blutos → Cajun Depot): rename, move to another
+  // location, close, reopen and renumber. Never deleted: receipts keep the
+  // number they were filed with.
+  const editEntity = (code, fields) => {
+    const out = {};
+    if (fields.name !== undefined) { if (!String(fields.name).trim()) throw new Error('Give it a name.'); out.name = String(fields.name).trim(); }
+    if (fields.locationId !== undefined) {
+      if (entities.some((e) => e.code !== code && e.locationId === fields.locationId && !e.retired)) throw new Error('That location already has an entity number. Close that one first.');
+      out.locationId = fields.locationId;
+    }
+    return updateDoc(doc(db, 'expenseEntities', code), { ...out, editedByName: user?.name ?? null, editedAt: Date.now() });
+  };
+  const setEntityRetired = (code, retired) => {
+    const e = entities.find((x) => x.code === code);
+    if (!retired && entities.some((x) => x.code !== code && x.locationId === e?.locationId && !x.retired)) throw new Error('That location already has an open entity number.');
+    return updateDoc(doc(db, 'expenseEntities', code), retired ? { retired: true, retiredByName: user?.name ?? null, retiredAt: Date.now() } : { retired: false });
+  };
+  // A new number: the new entity takes over the location, and everyone whose
+  // default was the old number moves to the new one.
+  const renumberEntity = async (oldCode, newCode) => {
+    const c = String(newCode).trim();
+    const old = entities.find((e) => e.code === oldCode);
+    if (!old) throw new Error('That entity is no longer on the list.');
+    if (!/^[0-9]{2,6}$/.test(c)) throw new Error('Use the entity number from the books, e.g. 204.');
+    if (entities.some((e) => e.code === c)) throw new Error('Entity ' + c + ' is already on the list.');
+    await updateDoc(doc(db, 'expenseEntities', oldCode), { retired: true, replacedBy: c, retiredByName: user?.name ?? null, retiredAt: Date.now() });
+    await setDoc(doc(db, 'expenseEntities', c), {
+      code: c, name: old.name, locationId: old.locationId, order: Number(c), retired: false, replaces: oldCode,
+      addedByName: user?.name ?? null, addedAt: Date.now(),
+    });
+    for (const [uid, ec] of Object.entries(defaults ?? {})) {
+      if (ec === oldCode) await setDoc(doc(db, 'expenseDefaults', uid), { entityCode: c, setByName: user?.name ?? null, setAt: Date.now() });
+    }
+  };
+
   // Storage denies reads to every client, so this is the only way to see a
   // receipt image. Batched: a page of receipts should not be a round trip each.
   const getImageUrls = async (ids) => {
@@ -419,6 +477,11 @@ export function ExpensesProvider({ children }) {
       accounts,
       addAccount,
       setAccountRetired,
+      renameAccount,
+      renumberAccount,
+      editEntity,
+      setEntityRetired,
+      renumberEntity,
       entities,
       myDefaultEntity,
       defaults,
