@@ -1,6 +1,6 @@
 // TASTE BACK-OF-HOUSE TRAINING (Dec 2026)
 //
-// Five days of videos and a quiz a day. Everything that decides a grade
+// Six days of videos and a quiz a day. Everything that decides a grade
 // happens here, never in the browser: the questions and answers live in
 // trainingQuiz/day-N (admins only), a quiz attempt is dealt here (20 at
 // random from the day's bank) and marked here. Videos are played through a
@@ -20,7 +20,7 @@ const { requireLive } = require('./caller');
 const R = require('./routing');
 
 const BRAND = 'taste';
-const DAYS = 5;
+const DAYS = 6; // Six days from 18 Dec 2026; same as src/data/training.js
 const PER_QUIZ = 20;
 const PASS = 80;
 const TRAINEE_DOMAIN = 'trainee.cigconcepts.com';
@@ -167,7 +167,7 @@ async function makeCertificate(me, p) {
   const name = p.name || me.name || '';
   const fmt = (t) => new Date(t).toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'long', day: 'numeric', year: 'numeric' });
   const d = await CigDoc.create({ eyebrow: 'Taste Italian Kitchen · ' + where, title: 'Back-of-House Training Certificate', category: 'Training' });
-  d.header('This confirms that ' + name + ' completed all five days of Taste Italian Kitchen back-of-house training, watched every video and passed each day’s quiz with 80% or better.');
+  d.header('This confirms that ' + name + ' completed all ' + ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][DAYS] + ' days of Taste Italian Kitchen back-of-house training, watched every video and passed each day’s quiz with 80% or better.');
   d.y -= 8;
   d.label('Results');
   for (let i = 1; i <= DAYS; i++) {

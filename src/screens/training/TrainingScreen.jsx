@@ -8,14 +8,14 @@ import { useHubConfig } from '../../context/HubConfigContext';
 import { useCustomLocations } from '../../context/CustomLocationsContext';
 import { brands } from '../../data/mockData';
 import { JOB_OPTIONS } from '../../context/EventRequestsContext';
-import { courseDays, TRAINING_DAYS, PASS_MARK, TRAINING_MANAGER_JOBS } from '../../data/training';
+import { courseDays, TRAINING_DAYS, DAYS_WORD, PASS_MARK, TRAINING_MANAGER_JOBS } from '../../data/training';
 import PageHeader from '../../components/PageHeader';
 import { modalBackdrop, modalSurface } from '../../theme/modal';
 import { plainError } from '../../lib/errors';
 import { fmtDay } from '../../lib/dates';
 
 // TASTE BACK-OF-HOUSE TRAINING (Dec 2026), from the approved mockup: the
-// five days, a video player that won't skip ahead, the day's quiz, results,
+// six days, a video player that won't skip ahead, the day's quiz, results,
 // the certificate, and the trainees list for managers.
 // Locked to admins until an admin opens it in Hub Editor › Training.
 const call = (name, data) => httpsCallable(getFunctions(undefined, 'us-central1'), name)(data).then((r) => r.data);
@@ -73,10 +73,10 @@ export default function TrainingScreen({ standalone = false }) {
       {tab === 'trainees' && access.canManage ? <Trainees adding={adding} setAdding={setAdding} /> : (
         <>
           <div style={S.card}>
-            <h2 style={S.h2}>5-day kitchen training</h2>
+            <h2 style={S.h2}>{TRAINING_DAYS}-day kitchen training</h2>
             <p style={S.muted}>Watch each video all the way through, then pass the day's quiz ({PASS_MARK}% or better) to unlock the next day.</p>
             <div style={{ ...S.row, borderTop: 'none', paddingBottom: 0 }}>
-              <b style={{ fontSize: 14 }}>{passed(TRAINING_DAYS) ? 'All 5 days done' : `Day ${current} of ${TRAINING_DAYS}`}</b>
+              <b style={{ fontSize: 14 }}>{passed(TRAINING_DAYS) ? `All ${TRAINING_DAYS} days done` : `Day ${current} of ${TRAINING_DAYS}`}</b>
               {p.startedAt ? <span style={S.muted}>Started {fmtDay(p.startedAt)}</span> : null}
             </div>
           </div>
@@ -230,7 +230,7 @@ function ResultView({ day, result, onBack, onRetake }) {
         <p style={{ fontSize: 13, fontWeight: 700, color: result.passed ? 'var(--success, #167f76)' : 'var(--danger)', margin: 0 }}>{result.passed ? 'Passed' : 'Not yet'}</p>
         <p style={{ fontSize: 56, fontWeight: 800, letterSpacing: -2, margin: '4px 0' }}>{result.score}%</p>
         <p style={S.muted}>{result.right} of {result.total} right · {PASS_MARK}% to pass</p>
-        {result.certificate ? <p style={{ fontWeight: 600 }}>That's all five days. Your certificate is ready on the Training page.</p> : null}
+        {result.certificate ? <p style={{ fontWeight: 600 }}>That's all {DAYS_WORD} days. Your certificate is ready on the Training page.</p> : null}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 14, flexWrap: 'wrap' }}>
           {!result.passed ? <button style={S.primary} onClick={onRetake}>Try again</button> : null}
           <button style={S.ghost} onClick={onBack}>{result.passed && day < TRAINING_DAYS ? `On to Day ${day + 1}` : 'Back to Training'}</button>
@@ -257,7 +257,7 @@ function CertificateCard({ uid }) {
   const open = async () => { setBusy(true); try { const r = await call('trainingCertificateUrl', { uid }); window.open(r.url, '_blank'); } finally { setBusy(false); } };
   return (
     <div style={{ ...S.card, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-      <span><b>Certificate</b><br /><span style={S.muted}>All five days complete.</span></span>
+      <span><b>Certificate</b><br /><span style={S.muted}>All {DAYS_WORD} days complete.</span></span>
       <button style={S.primary} onClick={open} disabled={busy}>{busy ? 'Opening…' : 'Download certificate'}</button>
     </div>
   );
