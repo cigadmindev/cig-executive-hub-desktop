@@ -19,6 +19,7 @@ import { Linkified } from '../lib/links';
 import SearchBar from '../components/SearchBar';
 import { useState } from 'react';
 import PageHeader from '../components/PageHeader';
+import HealthSafetySection from '../components/HealthSafetySection';
 import { useIsNarrow } from '../hooks/useIsNarrow';
 import { useTight } from '../hooks/usePageWidth';
 import { plainError } from '../lib/errors';
@@ -188,6 +189,19 @@ export default function OperationalPOCScreen() {
       ) : null}
 
       {mineOnly ? <p style={styles.assignedNote}>Showing only what's assigned to you at {location.name}.</p> : null}
+      {/* Health & safety records (Dec 2026): not for someone given only
+          their assigned contacts, and not while searching contacts. */}
+      {!mineOnly && !q ? (
+        <HealthSafetySection
+          brandId={brandId}
+          locationId={locationId}
+          contacts={contacts}
+          canEdit={canEdit}
+          isAdmin={user?.role === 'admin'}
+          notify={notify}
+          confirm={confirm}
+        />
+      ) : null}
       {ALL_CONTACT_SECTIONS.map((section) => {
         const items = visibleContacts.filter((c) => c.section === section.label);
         if (items.length === 0) return null;

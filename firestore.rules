@@ -982,6 +982,17 @@ service cloud.firestore {
       allow delete: if editsPoc() && (isAdminOrExecutive() || resource.data.brandId in myBrands());
     }
 
+    // Health & safety records (Dec 2026): read by the people who have that
+    // restaurant; written only by the server (functions/safetyRecords.js).
+    match /safetyVisits/{id} {
+      allow read: if isAdminOrExecutive() || (isSignedIn() && resource.data.brandId in myBrands() && matrixRow() != 'review');
+      allow write: if false;
+    }
+    match /safetySettings/{locationId} {
+      allow read: if isAdminOrExecutive() || (isSignedIn() && resource.data.brandId in myBrands() && matrixRow() != 'review');
+      allow write: if false;
+    }
+
     match /openingOngoingContactsSeedMarker/{locationId} {
       allow read, create: if isSignedIn();
       allow delete: if isAdmin();

@@ -383,3 +383,4 @@ Object.assign(exports, require('./outreach'));
 Object.assign(exports, require('./employeeFiles'));
 Object.assign(exports, require('./hubEditor'));
 Object.assign(exports, require('./training'));
+Object.assign(exports, require('./safetyRecords'));
