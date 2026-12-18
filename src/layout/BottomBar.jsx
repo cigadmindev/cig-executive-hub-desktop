@@ -154,8 +154,10 @@ export default function BottomBar({ messagesBadge, calendarBadge, profileBadge, 
       <div ref={barRef} style={styles.bar}>
         {w ? (
           <>
-            {/* Frost under the bar, below the dip. */}
-            <div className="hub-bar-frost" style={styles.frost} aria-hidden="true" />
+            {/* Frost under the bar, cut to the bar's exact shape, dip included
+                (Dec 2026). It used to be a plain rectangle starting lower
+                down, and its top edge showed through as a second bar. */}
+            <div className="hub-bar-frost" style={{ ...styles.frost, clipPath: `path('${barPath(x, w)}')`, WebkitClipPath: `path('${barPath(x, w)}')` }} aria-hidden="true" />
             <svg width={w} height={BAR_H} style={styles.svg} aria-hidden="true">
               <defs>
                 <linearGradient id="hubBarFill" x1="0" y1="0" x2="0" y2="1">
@@ -214,7 +216,7 @@ export default function BottomBar({ messagesBadge, calendarBadge, profileBadge, 
 const styles = {
   wrap: { position: 'fixed', left: SIDE_MARGIN, right: SIDE_MARGIN, bottom: 'calc(24px + env(safe-area-inset-bottom, 0px) * 0.5)', zIndex: 200 },
   bar: { position: 'relative', height: BAR_H },
-  frost: { position: 'absolute', left: 0, right: 0, top: DIP_D * 0.55, bottom: 0, borderRadius: CORNER, WebkitBackdropFilter: 'blur(20px) saturate(180%)', backdropFilter: 'blur(20px) saturate(180%)' },
+  frost: { position: 'absolute', inset: 0, WebkitBackdropFilter: 'blur(20px) saturate(180%)', backdropFilter: 'blur(20px) saturate(180%)' },
   svg: { position: 'absolute', inset: 0, overflow: 'visible', filter: 'drop-shadow(0 8px 12px var(--tf-bar-shadow))' },
   barIcon: { position: 'absolute', top: 0, height: BAR_H, width: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingTop: 6, boxSizing: 'border-box', pointerEvents: 'none' },
   circle: {
