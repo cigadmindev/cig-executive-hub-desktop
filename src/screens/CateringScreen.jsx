@@ -501,6 +501,14 @@ export default function CateringScreen() {
           <div style={styles.modal} onClick={(ev) => ev.stopPropagation()}>
             <h2 style={styles.modalTitle}>Edit details</h2>
             <p style={styles.hint}>Fix anything that came through wrong. What they originally sent is kept on the record.</p>
+            {/* Catering or private dining (Dec 2026, Sarah): a customer can
+                turn one into the other after it's come in. */}
+            <label style={styles.fieldLabel}>Type</label>
+            <div style={segTrack} role="radiogroup" aria-label="Type">
+              {[['catering', 'Catering'], ['privateEvent', 'Private dining']].map(([k, l]) => (
+                <button key={k} type="button" role="radio" aria-checked={editing.kind === k} style={editing.kind === k ? { ...segItem, ...segItemOn } : segItem} onClick={() => setEditing({ ...editing, kind: k })}>{l}</button>
+              ))}
+            </div>
             {/* Which restaurant it is for (16 Oct 2026) - an enquiry that came
                 in through Taste but is really for Bluto's moves across. */}
             {locationOptions.length > 1 ? (
@@ -537,6 +545,7 @@ export default function CateringScreen() {
                     () =>
                       correct(editing.id, {
                         ...Object.fromEntries(['name', 'email', 'phone', 'organisation', 'occasion', 'guests', 'preferredTime', 'space', 'style', 'about', 'fulfilment', 'address'].map((k) => [k, editing[k] ?? ''])),
+                        kind: editing.kind === 'privateEvent' ? 'privateEvent' : 'catering',
                         ...(() => {
                           const place = locationOptions.find((l) => l.id === editing.locationId);
                           return place && place.id !== enquiries.find((x) => x.id === editing.id)?.locationId

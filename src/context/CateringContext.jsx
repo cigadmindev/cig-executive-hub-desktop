@@ -174,6 +174,7 @@ export function CateringProvider({ children }) {
       about: existing?.about ?? '',
       fulfilment: existing?.fulfilment ?? '',
       address: existing?.address ?? '',
+      kind: existing?.kind ?? 'catering',
     };
     await updateDoc(doc(db, COLLECTION, id), {
       ...fields,
@@ -184,11 +185,16 @@ export function CateringProvider({ children }) {
     // A new date or a new restaurant (16 Oct 2026, Sarah: Taste to Bluto's)
     // moves it on the calendar too, if it is there.
     const moved = fields.locationId && fields.locationId !== existing?.locationId;
-    if ((fields.preferredDate || moved) && existing?.calendarEntryId) {
+    // Catering turned into private dining, or the other way (Dec 2026): the
+    // calendar entry's title follows ("Catering — " only on catering).
+    const switched = fields.kind && fields.kind !== (existing?.kind ?? 'catering');
+    if ((fields.preferredDate || moved || switched) && existing?.calendarEntryId) {
       try {
+        const name = fields.occasion || fields.name || existing?.occasion || existing?.name || 'Event';
         await updateDoc(doc(db, 'schedules', existing.calendarEntryId), {
           ...(fields.preferredDate ? { dateTime: fields.preferredDate } : {}),
           ...(moved ? { locationId: fields.locationId, brandId: fields.brandId } : {}),
+          ...(switched ? { title: (fields.kind === 'catering' ? 'Catering — ' : '') + name } : {}),
         });
       } catch {
         return 'The details are changed here, but the calendar entry could not be moved - ask an admin to move it.';
