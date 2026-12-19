@@ -12,6 +12,7 @@ import { printDailySheets, printTempLogSheet } from '../lib/printSheet';
 import { useIsNarrow } from '../hooks/useIsNarrow';
 import { fmtTime, fmtDayKey } from '../lib/dates';
 import { plainError } from '../lib/errors';
+import { progressOf } from '../data/dailyChecklists';
 
 // One daily checklist, laid out like the printed sheet. The manager on duty
 // ticks each task once it's verified; every GM or assistant manager who
@@ -107,9 +108,8 @@ export default function DailyChecklistScreen() {
   }
   const canWork = (user?.role === 'admin' || isManagerOnDuty(user, locationId, brandId)) && record?.status !== 'filed';
   const tasks = record?.tasks ?? [];
-  const real = tasks.map((t, i) => ({ t, i })).filter(({ t }) => !t.group);
-  const done = real.filter(({ t }) => t.done).length;
-  const settled = real.every(({ t }) => t.done || t.note);
+  // Weekly Tasks (6 Dec 2026): any of them may be left, at least one ticked.
+  const { done, total, settled, needsPick } = progressOf(tasks);
 
   const fileIt = () =>
     confirm({
@@ -213,7 +213,7 @@ export default function DailyChecklistScreen() {
             <tbody>
               {tasks.map((t, i) =>
                 t.group ? (
-                  <tr key={i}><td colSpan={3} style={styles.group}>{t.group.toUpperCase()}</td></tr>
+                  <tr key={i}><td colSpan={3} style={styles.group}>{t.group.toUpperCase()}{t.pick ? <span style={styles.pickHint}> · Tick at least one — more is fine</span> : null}</td></tr>
                 ) : (
                   <tr key={i}>
                     <td style={styles.td}>
@@ -274,8 +274,8 @@ export default function DailyChecklistScreen() {
         </div>
         <div style={isNarrow ? { ...styles.side, flex: '1 1 100%', position: 'static' } : styles.side}>
           <div style={styles.card}>
-            <p style={styles.big}>{done} of {real.length} verified</p>
-            <div style={styles.bar}><div style={{ ...styles.fill, width: (real.length ? (done / real.length) * 100 : 0) + '%' }} /></div>
+            <p style={styles.big}>{done} of {total} verified</p>
+            <div style={styles.bar}><div style={{ ...styles.fill, width: (total ? (done / total) * 100 : 0) + '%' }} /></div>
             {record?.status === 'filed' && record.notOpen ? (
               <>
                 <p style={styles.okLine}>Not open today · marked by {record.filedByName} at {time(record.filedAt)} · filed to Drive</p>
@@ -292,7 +292,7 @@ export default function DailyChecklistScreen() {
                 <button style={{ ...styles.primary, ...(!canWork || !settled || filing ? { opacity: 0.4 } : {}) }} disabled={!canWork || !settled || filing} onClick={fileIt}>
                   {filing ? 'Filing…' : 'Sign off and file to Drive'}
                 </button>
-                <p style={styles.small}>Unlocks when every task is ticked, or each missing one has a note.</p>
+                <p style={styles.small}>Unlocks when every task is ticked, or each missing one has a note{needsPick ? ', and at least one Weekly Task is ticked' : ''}.</p>
                 {NOT_OPEN_LISTS.includes(listId) ? (
                   <button style={{ ...styles.ghost, width: '100%', marginTop: 14, ...(!canWork || filing ? { opacity: 0.4 } : {}) }} disabled={!canWork || filing} onClick={notOpenIt}>
                     The Veranda wasn't open today
@@ -326,6 +326,7 @@ const styles = {
   table: { width: '100%', borderCollapse: 'collapse' },
   th: { textAlign: 'left', fontSize: 10, letterSpacing: 1, color: 'var(--text-tertiary)', padding: '8px 6px' },
   td: { borderTop: '1px solid var(--border)', padding: '10px 6px', verticalAlign: 'top' },
+  pickHint: { fontWeight: 500, letterSpacing: 0, textTransform: 'none', color: 'var(--text-secondary)' },
   group: { borderTop: '1px solid var(--border)', padding: '14px 6px 6px', fontSize: 11, fontWeight: 700, letterSpacing: 2, color: 'var(--neon)' },
   taskTitle: { fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' },
   details: { fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.55, marginTop: 3, whiteSpace: 'pre-wrap' },
