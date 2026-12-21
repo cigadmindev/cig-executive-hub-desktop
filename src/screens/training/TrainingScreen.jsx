@@ -13,6 +13,8 @@ import PageHeader from '../../components/PageHeader';
 import { modalBackdrop, modalSurface } from '../../theme/modal';
 import { plainError } from '../../lib/errors';
 import { fmtDay } from '../../lib/dates';
+import { useDialog } from '../../hooks/useDialog';
+import { useTrainingDocs, DocCard, UploadModal, S as DS } from '../../components/TrainingDocs';
 
 // TASTE BACK-OF-HOUSE TRAINING (Dec 2026), from the approved mockup: the
 // six days, a video player that won't skip ahead, the day's quiz, results,
@@ -28,7 +30,9 @@ export function useTrainingAccess() {
   const isTrainee = user?.job === 'Trainee';
   const canTrain = isAdmin || (open && (isTrainee || hasBrandAccess(user, 'taste')));
   const canManage = isAdmin || (open && TRAINING_MANAGER_JOBS.includes(user?.job));
-  return { open, isAdmin, isTrainee, canTrain, canManage };
+  const isLead = isAdmin || user?.role === 'executive';
+  const seesTaste = isLead || isTrainee || hasBrandAccess(user, 'taste');
+  return { open, isAdmin, isLead, isTrainee, canTrain, canManage, seesTaste };
 }
 
 export default function TrainingScreen({ standalone = false }) {
@@ -40,13 +44,18 @@ export default function TrainingScreen({ standalone = false }) {
   const [progress, setProgress] = useState(null);
   const [adding, setAdding] = useState(false);
   const [view, setView] = useState(null); // { day } | { day, video } | { day, quiz } | { day, result }
+  const [addingDoc, setAddingDoc] = useState(false);
+  const { dialogNode, notify } = useDialog();
 
   useEffect(() => {
     if (!user?.uid) return undefined;
     return onSnapshot(doc(db, 'trainingProgress', user.uid), (s) => setProgress(s.exists() ? s.data() : {}), () => setProgress({}));
   }, [user?.uid]);
 
-  if (!access.canTrain && !access.canManage) return standalone ? <Locked /> : <Navigate to="/directory" replace />;
+  // Taste's page (21 Dec 2026): its documents are open to everyone at Taste
+  // (and admins, executives and trainees) even while the course is locked.
+  if (!access.seesTaste) return standalone ? <Locked /> : <Navigate to="/training" replace />;
+  const courseOk = access.canTrain || access.canManage;
 
   const p = progress ?? {};
   const passed = (n) => !!p.days?.[n]?.passed;
@@ -60,17 +69,24 @@ export default function TrainingScreen({ standalone = false }) {
 
   return (
     <div style={S.page}>
-      <PageHeader back={standalone ? null : { to: '/directory', label: 'Directory' }} title="Training" subtitle="Taste Italian Kitchen · Back of house" plainCase
-        actionLabel={tab === 'trainees' && access.canManage && !access.isTrainee ? '+ New trainee' : undefined} onAction={() => setAdding(true)} />
-      {!access.open ? <div style={S.notice}>Only admins can see Training until it's opened in Hub Editor › Training.</div> : null}
-      {access.canManage && !access.isTrainee ? (
+      <PageHeader back={standalone ? null : { to: '/training', label: 'Training' }} title={standalone ? 'Training' : 'Taste Italian Kitchen'} subtitle={standalone ? 'Taste Italian Kitchen' : 'Training'} plainCase
+        extras={access.isLead && !standalone ? <button style={S.ghost} onClick={() => setAddingDoc(true)}>+ Add document</button> : null}
+        actionLabel={courseOk && tab === 'trainees' && access.canManage && !access.isTrainee ? '+ New trainee' : undefined} onAction={() => setAdding(true)} />
+      <ReadFirst standalone={standalone} isLead={access.isLead} notify={notify} />
+      {addingDoc ? <UploadModal title="Add a Taste document" sections={[['taste', 'Taste Italian Kitchen']]} defaultScope="taste" notify={notify} onClose={() => setAddingDoc(false)}
+        onSave={({ scope, title, note, file }) => httpsCallable(getFunctions(undefined, 'us-central1'), 'trainingDocAdd', { timeout: 120000 })({ scope, title, note, file })} /> : null}
+      {dialogNode}
+      <p style={DS.section}>Back-of-house course</p>
+      {!courseOk ? <div style={S.card}><h2 style={S.h2}>The course isn't open yet</h2><p style={S.muted}>The back-of-house videos and quizzes will show here once they're ready.</p></div> : null}
+      {courseOk && !access.open ? <div style={S.notice}>Only admins can see the course until it's opened in Hub Editor › Training.</div> : null}
+      {courseOk && access.canManage && !access.isTrainee ? (
         <div style={S.tabs}>
           {[['trainees', 'Trainees'], ['mine', access.isAdmin ? 'Preview the course' : 'Take the course']].map(([k, l]) => (
             <button key={k} style={{ ...S.tab, ...(tab === k ? S.tabOn : {}) }} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
       ) : null}
-      {tab === 'trainees' && access.canManage ? <Trainees adding={adding} setAdding={setAdding} /> : (
+      {!courseOk ? null : tab === 'trainees' && access.canManage ? <Trainees adding={adding} setAdding={setAdding} /> : (
         <>
           <div style={S.card}>
             <h2 style={S.h2}>{TRAINING_DAYS}-day kitchen training</h2>
@@ -105,6 +121,23 @@ export default function TrainingScreen({ standalone = false }) {
         </>
       )}
     </div>
+  );
+}
+
+// The documents to read before the course: Taste's own, and for a trainee
+// (whose whole Hub is this page) the CIG Employee Handbook first.
+function ReadFirst({ standalone, isLead, notify }) {
+  const cig = useTrainingDocs(standalone ? 'cig' : null);
+  const taste = useTrainingDocs('taste');
+  const list = [...(standalone ? cig ?? [] : []), ...(taste ?? [])];
+  if (taste === null) return null;
+  return (
+    <>
+      <p style={DS.section}>Read first</p>
+      {list.length ? list.map((d) => <DocCard key={d.id} doc={d} isLead={isLead && !standalone} notify={notify} />) : (
+        <p style={DS.empty}>{isLead ? 'No Taste documents yet. Add one with + Add document.' : 'Nothing to read yet.'}</p>
+      )}
+    </>
   );
 }
 

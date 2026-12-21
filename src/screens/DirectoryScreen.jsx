@@ -140,8 +140,10 @@ export default function DirectoryScreen() {
         ]
       : []),
     // Taste training (Dec 2026): admins only until it's opened in the Hub Editor.
-    ...(user?.role === 'admin' || (trainingOpen && (hasBrandAccess(user, 'taste') || TRAINING_MANAGER_JOBS.includes(user?.job)))
-      ? [{ key: 'training', icon: 'sparkles', title: 'Training', subtitle: trainingOpen ? 'Taste back-of-house: videos, quizzes, trainees' : 'Taste back-of-house · admins only for now', onClick: () => navigate('/training') }]
+    // Company-wide from 21 Dec 2026: the CIG handbook for everyone, then each
+    // restaurant's own training. Not Apple's reviewer login (no documents).
+    ...(user?.job !== 'App Review'
+      ? [{ key: 'training', icon: 'sparkles', title: 'Training', subtitle: 'The CIG handbook, and your restaurant\'s training', onClick: () => navigate('/training') }]
       : []),
     // Admins decide access requests (5 Oct) - executives no longer do.
     ...(user?.role === 'admin'

@@ -1021,6 +1021,20 @@ service cloud.firestore {
     match /trainingQuiz/{day} {
       allow read, write: if isAdmin();
     }
+    // Training documents (21 Dec 2026): the CIG handbook for everyone, each
+    // restaurant's own for its people (trainees: Taste). Written only by the
+    // server (functions/trainingDocs.js). Old versions: admins and executives.
+    // Never Apple's reviewer login.
+    match /trainingDocs/{id} {
+      allow read: if isLive() && matrixRow() != 'review' && (resource.data.scope == 'cig' || isAdminOrExecutive()
+        || resource.data.scope in myBrands() || (me().get('job', '') == 'Trainee' && resource.data.scope == 'taste'));
+      allow write: if false;
+      match /versions/{v} {
+        allow read: if isAdminOrExecutive();
+        allow write: if false;
+      }
+    }
+
     match /trainingProgress/{uid} {
       allow read: if isLive() && (request.auth.uid == uid || isAdminOrExecutive()
         || (matrixRow() in ['gm', 'agm', 'chef', 'km'] && 'taste' in myBrands()));
