@@ -14,6 +14,7 @@ import {
   parseAmount,
   centralDateKey,
   previewPeriod,
+  previousOpenPeriod,
   periodRange,
 } from '../context/ExpensesContext';
 import { useDialog } from '../hooks/useDialog';
@@ -781,10 +782,14 @@ function ReceiptForm({ mode, receipt, accounts, locations, entities, defaultEnti
   }, [myReceipts]);
 
   const cents = parseAmount(amount);
-  // Dated the day it is filed - no date to pick (Brenner, 10 Oct).
-  const period = editing ? null : previewPeriod(periods, today, today);
+  // Dated the day it is filed - no date to pick (Brenner, 10 Oct). During
+  // the week after a period ends, they say which period it's for (29 Dec).
+  const current = editing ? null : previewPeriod(periods, today, today);
+  const prevOpen = editing ? null : previousOpenPeriod(periods, today);
+  const [pick, setPick] = useState(null);
+  const period = prevOpen && pick === prevOpen.id ? prevOpen : current;
   const chosen = storeUser ? accountCode : execCategory || (editing && receipt.accountCode);
-  const ready = (editing || file) && cents !== null && chosen && where.trim().length >= 2 && reason.trim().length >= 2;
+  const ready = (editing || file) && cents !== null && chosen && where.trim().length >= 2 && reason.trim().length >= 2 && (!prevOpen || pick);
 
   const save = async () => {
     if (!ready) return;
@@ -793,6 +798,7 @@ function ReceiptForm({ mode, receipt, accounts, locations, entities, defaultEnti
       await onSave(
         {
           amountCents: cents,
+          ...(prevOpen && pick === prevOpen.id ? { periodId: prevOpen.id } : {}),
           ...(storeUser ? { accountCode } : { execCategory: execCategory ?? null }),
           where: where.trim(),
           reason: reason.trim(),
@@ -901,7 +907,20 @@ function ReceiptForm({ mode, receipt, accounts, locations, entities, defaultEnti
         {editing ? (
           <p style={styles.small}>Dated {fmtDayKey(receipt.dateSpent)}. Stays in {receipt.periodLabel ?? 'its period'}.</p>
         ) : (
-          <p style={styles.small}>Dated today, {fmtDayKey(today)}.{period ? ' Goes into ' + period.label + '.' : ''}</p>
+          prevOpen ? (
+            <div style={{ margin: '4px 0 8px' }}>
+              <p style={{ ...styles.small, fontWeight: 700, color: 'var(--text-primary)' }}>Which period is this receipt for?</p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+                {[prevOpen, current].filter(Boolean).map((p) => (
+                  <button key={p.id} type="button" onClick={() => setPick(p.id)}
+                    style={{ flex: '1 1 200px', textAlign: 'left', padding: '10px 12px', borderRadius: 14, cursor: 'pointer', fontFamily: 'inherit', color: 'var(--text-primary)', border: pick === p.id ? '2px solid var(--neon)' : '1px solid rgba(var(--ink-rgb), 0.12)', background: pick === p.id ? 'rgba(10,126,164,0.08)' : 'rgba(var(--paper-rgb), 0.5)' }}>
+                    <b style={{ display: 'block', fontSize: 14 }}>{p.label.split(' · ')[0]}</b>
+                    <span style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>{p.id === prevOpen.id ? 'Bought by ' + fmtDayKey(p.endKey) + ' · open until ' + fmtDayKey(p.windowEndKey) : 'Bought since ' + fmtDayKey(p.startKey)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : <p style={styles.small}>Dated today, {fmtDayKey(today)}.{period ? ' Goes into ' + period.label + '.' : ''}</p>
         )}
 
         <div style={styles.modalButtons}>

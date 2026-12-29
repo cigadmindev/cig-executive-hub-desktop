@@ -270,7 +270,7 @@ exports.submitExpenseReceipt = onCall({ secrets: ['RESEND_API_KEY'] }, async (re
   const uid = request.auth.uid;
   const profile = await callerProfile(uid);
 
-  const { amountCents, execCategory, accountCode, locationId, categoryKey, where, reason, storagePath } = request.data || {};
+  const { amountCents, execCategory, accountCode, locationId, categoryKey, where, reason, storagePath, periodId: wantedPeriod } = request.data || {};
 
   // Amount is held as integer cents so report totals cannot drift by
   // rounding. The date is today in Central - the day it was filed - whatever
@@ -308,7 +308,7 @@ exports.submitExpenseReceipt = onCall({ secrets: ['RESEND_API_KEY'] }, async (re
   // Which fiscal period it belongs to - decided here, on the server's clock,
   // so a device cannot put a receipt into a period that has shut.
   const periods = await loadPeriods(db);
-  const period = assignPeriod(periods, dateSpent, todayKey);
+  const period = assignPeriod(periods, dateSpent, todayKey, typeof wantedPeriod === 'string' ? wantedPeriod : null);
   if (!period) {
     throw new HttpsError(
       'failed-precondition',

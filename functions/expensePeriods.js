@@ -1,8 +1,8 @@
 // Expenses by fiscal period.
 //
-//   closeExpensePeriod     Saturday 00:05 - the period whose catch-up window
-//                          ended Friday gets its report: spreadsheet + photo zip,
-//                          and an email to finance.
+//   closeExpensePeriod     00:05 daily - the period whose seven-day catch-up
+//                          week ended yesterday (a Sunday) gets its report:
+//                          spreadsheet + photo zip, and an email to finance.
 //   rebuildPeriodReport    Finance or admin - rebuild a period from its receipts
 //                          as they stand now.
 //   moveReceiptPeriod      Finance and admins - put a receipt in a different period,
@@ -10,8 +10,12 @@
 //   expenseDailyToCoo      07:00 - yesterday's receipts, by email, to the COO,
 //                          so he can follow up with whoever submitted them.
 //   expensePeriodJobs      08:00 - three days before a period ends, "get this
-//                          period's receipts in", and a warning when the loaded
-//                          calendar is about to run out.
+//                          period's receipts in"; the Monday after, "it ended,
+//                          you have until Sunday"; that Friday, "two days
+//                          left"; and a warning when the calendar runs out.
+//                          (512 MiB from 29 Dec 2026: at 256 it ran out of
+//                          memory on 24 Dec and the Period 12 reminder never
+//                          went.)
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const admin = require('firebase-admin');
@@ -237,14 +241,14 @@ async function buildPeriod(period) {
 }
 
 exports.closeExpensePeriod = onSchedule(
-  { schedule: '5 0 * * 6', timeZone: ZONE, secrets: ['RESEND_API_KEY'], memory: '1GiB', timeoutSeconds: 540 },
+  { schedule: '5 0 * * *', timeZone: ZONE, secrets: ['RESEND_API_KEY'], memory: '1GiB', timeoutSeconds: 540 },
   async () => {
     const db = admin.firestore();
-    const friday = addDays(centralDateKey(new Date()), -1);
+    const yesterday = addDays(centralDateKey(new Date()), -1);
     const periods = await loadPeriods(db);
-    const period = periods.find((p) => p.windowEndKey === friday);
+    const period = periods.find((p) => p.windowEndKey === yesterday);
     if (!period) {
-      console.log('No period window ended ' + friday + '.');
+      console.log('No period window ended ' + yesterday + '.');
       return;
     }
 
@@ -271,7 +275,7 @@ exports.closeExpensePeriod = onSchedule(
         html: T.layout({
           kicker: 'Expenses',
           title: period.label + ' report is ready',
-          intro: periodRange(period) + '. The catch-up week closed Friday, so this is final.',
+          intro: periodRange(period) + '. The catch-up week closed last night, so this is final.',
           details: [['Receipts', String(receipts.length)], ['Total', '$' + money(total)], ...top, ...(rest ? [['Other accounts', '$' + money(rest)]] : [])],
           button: { label: 'Download the report and photos', url: WEB + '/expenses' },
           footer: 'You got this because you are finance. Every report stays on the Expenses page for a year, under All reports.',
@@ -483,7 +487,7 @@ exports.expenseDailyToCoo = onSchedule(
 // 08:00 - reminders, and a warning before the calendar runs out
 // ---------------------------------------------------------------------------
 exports.expensePeriodJobs = onSchedule(
-  { schedule: '0 8 * * *', timeZone: ZONE, secrets: ['RESEND_API_KEY'], timeoutSeconds: 540 },
+  { schedule: '0 8 * * *', timeZone: ZONE, secrets: ['RESEND_API_KEY'], timeoutSeconds: 540, memory: '512MiB' },
   async () => {
     const { notifyPeople, ACTION } = require('./notify');
     const db = admin.firestore();
@@ -500,7 +504,8 @@ exports.expensePeriodJobs = onSchedule(
       const ends = new Date(closing.endKey + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric' });
       const people = users.filter(canSubmitExpenses);
       const title = closing.label + ' ends ' + ends.split(',')[0];
-      const body = 'Add any receipts you still have by end of day ' + ends + '. Anything added after that goes into the next period.';
+      const windowEnds = new Date(closing.windowEndKey + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric' });
+      const body = 'Add any receipts you still have by end of day ' + ends + '. If you miss it, you have until ' + windowEnds + ' to add them to ' + closing.label.split(' · ')[0] + ' before its report goes to finance.';
       await notifyPeople(people, title, body, {
         speed: ACTION,
         path: '/expenses',
@@ -510,6 +515,26 @@ exports.expensePeriodJobs = onSchedule(
         throttleKey: 'period-ending-' + closing.id,
       });
       console.log('Reminder sent for ' + closing.id + ' to ' + people.length + ' people.');
+    }
+
+    // The catch-up week (29 Dec 2026): the Monday after a period ends, and
+    // the Friday before its week closes.
+    const fmtDay = (k) => new Date(k + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric' });
+    const justEnded = periods.find((p) => addDays(p.endKey, 1) === today) ?? null;
+    const lastCall = periods.find((p) => addDays(p.windowEndKey, -2) === today) ?? null;
+    for (const [p, kind] of [[justEnded, 'ended'], [lastCall, 'last']]) {
+      if (!p) continue;
+      const name = p.label.split(' · ')[0];
+      const people = users.filter(canSubmitExpenses);
+      const title = kind === 'ended' ? name + ' has ended · receipts due ' + fmtDay(p.windowEndKey).split(',')[0] : 'Two days left for ' + name + ' receipts';
+      const body = kind === 'ended'
+        ? 'Still have receipts from ' + periodRange(p) + '? Add them by end of day ' + fmtDay(p.windowEndKey) + ' and choose ' + name + ' when the Hub asks which period. Then its report goes to finance.'
+        : 'Receipts from ' + periodRange(p) + ' can be added until end of day ' + fmtDay(p.windowEndKey) + '. Choose ' + name + ' when the Hub asks which period.';
+      await notifyPeople(people, title, body, {
+        speed: ACTION, path: '/expenses', topic: 'expenses', button: 'Add a receipt',
+        why: 'You got this because you can submit expenses.', throttleKey: 'period-' + kind + '-' + p.id,
+      });
+      console.log('Catch-up ' + kind + ' reminder for ' + p.id + ' to ' + people.length + ' people.');
     }
 
     // A period report finance has not downloaded (14 Dec 2026): Period 11

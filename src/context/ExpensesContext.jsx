@@ -267,7 +267,12 @@ export function ExpensesProvider({ children }) {
       collection(db, 'fiscalPeriods'),
       (snap) =>
         setPeriods(
-          snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.startKey.localeCompare(b.startKey))
+          snap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            // Seven-day catch-up week after each period (29 Dec 2026), the
+            // same as functions/fiscal.js.
+            .map((p) => ({ ...p, windowEndKey: addDayKey(p.endKey, 7) }))
+            .sort((a, b) => a.startKey.localeCompare(b.startKey))
         ),
       (err) => console.error('[FiscalPeriods listener] ' + err.code + ': ' + err.message)
     );
@@ -328,7 +333,7 @@ export function ExpensesProvider({ children }) {
   // Takes a File straight from an <input type="file">, which uploadBytes
   // accepts as-is. The mobile version has to fetch its local URI into a blob
   // first; same destination, different starting point.
-  const submitReceipt = async ({ file, amountCents, execCategory, accountCode, locationId, where: whereText, reason }) => {
+  const submitReceipt = async ({ file, amountCents, execCategory, accountCode, locationId, where: whereText, reason, periodId }) => {
     recordDid('You submitted a receipt', 'Submitted from the Hub', '/expenses');
     if (!user) throw new Error('You must be signed in.');
 
@@ -350,6 +355,7 @@ export function ExpensesProvider({ children }) {
       where: whereText,
       reason,
       storagePath: path,
+      periodId: periodId ?? null,
     });
     return res.data;
   };
@@ -537,6 +543,15 @@ export function centralDateKey(d) {
 
 // The same rule the server applies (functions/fiscal.js), used only to tell
 // the person in advance where their receipt will go. The server decides.
+function addDayKey(key, n) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12) + n * 86400000).toISOString().slice(0, 10);
+}
+// The period that just ended, while its catch-up week is open (29 Dec 2026).
+export function previousOpenPeriod(periods, todayKey) {
+  return periods.find((p) => p.endKey < todayKey && todayKey <= p.windowEndKey) ?? null;
+}
+
 export function previewPeriod(periods, dateSpent, todayKey) {
   const find = (k) => periods.find((p) => p.startKey <= k && k <= p.endKey) ?? null;
   const current = find(todayKey);

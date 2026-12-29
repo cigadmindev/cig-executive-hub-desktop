@@ -4,11 +4,13 @@
 // calendar by hub-migrations/expense-periods-setup.js. Nothing here hard-codes
 // a date: a new year is a data load, not a deploy.
 //
-// A period runs Monday to Sunday. The five weekdays after it - Monday to Friday
-// - are its catch-up window: a receipt spent in that period and handed in
-// during the window still goes into it. After Friday the period is shut, and a
-// receipt spent in it goes into whichever period is current. Holidays are not
-// considered; finance asked for it to follow the calendar only.
+// A period runs Monday to Sunday. The seven days after it - Monday to Sunday -
+// are its catch-up week (Brenner, 29 Dec 2026; was five weekdays): a receipt
+// for that period handed in during the week can still go into it, and the
+// report goes to finance the morning after. Holidays are not considered.
+// The window is worked out here from the period's end, whatever the loaded
+// calendar says, so it can never disagree with the screens.
+const CATCH_UP_DAYS = 7;
 const admin = require('firebase-admin');
 
 const ZONE = 'America/Chicago';
@@ -43,6 +45,7 @@ async function loadPeriods(db = admin.firestore()) {
   const snap = await db.collection(PERIODS).get();
   return snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
+    .map((p) => ({ ...p, windowEndKey: addDays(p.endKey, CATCH_UP_DAYS) }))
     .sort((a, b) => a.startKey.localeCompare(b.startKey));
 }
 
@@ -60,12 +63,21 @@ function isOpenOn(period, todayKey) {
 //   Spent in a period still in its window   -> that period
 //   Spent in a period that has shut         -> current period
 // Returns null when today is outside the loaded calendar.
-function assignPeriod(periods, dateSpent, todayKey) {
+function assignPeriod(periods, dateSpent, todayKey, wanted = null) {
   const current = periodFor(periods, todayKey);
   if (!current) return null;
+  // During the catch-up week the person says which period it's for (29 Dec
+  // 2026): the one that just ended, while its week is open, or the current.
+  const prev = previousOpen(periods, todayKey);
+  if (wanted && prev && wanted === prev.id) return prev;
   const spent = periodFor(periods, dateSpent);
   if (spent && spent.id !== current.id && isOpenOn(spent, todayKey)) return spent;
   return current;
+}
+
+// The period that just ended, if its catch-up week is still open today.
+function previousOpen(periods, todayKey) {
+  return periods.find((p) => p.endKey < todayKey && isOpenOn(p, todayKey)) ?? null;
 }
 
 function periodRange(p) {
@@ -80,4 +92,4 @@ function periodRange(p) {
   return fmt(p.startKey) + ' – ' + fmt(p.endKey);
 }
 
-module.exports = { ZONE, PERIODS, centralDateKey, addDays, weekday, loadPeriods, periodFor, isOpenOn, assignPeriod, periodRange };
+module.exports = { ZONE, PERIODS, centralDateKey, addDays, weekday, loadPeriods, periodFor, isOpenOn, assignPeriod, periodRange, previousOpen, CATCH_UP_DAYS };
