@@ -582,3 +582,28 @@ exports.expensePeriodJobs = onSchedule(
     }
   }
 );
+
+
+// Admins: send the "period has ended, receipts due Sunday" reminder now, for
+// the period whose catch-up week is open (29 Dec 2026: Period 12's went
+// missing while the daily job was running out of memory). Once per period.
+exports.expenseCatchUpNow = onCall({ secrets: ['RESEND_API_KEY'], timeoutSeconds: 300, memory: '512MiB' }, async (request) => {
+  const me = await requireLive(request);
+  if (me.role !== 'admin') throw new HttpsError('permission-denied', 'Admins only.');
+  const { notifyPeople, ACTION } = require('./notify');
+  const { previousOpen } = require('./fiscal');
+  const db = admin.firestore();
+  const today = centralDateKey(new Date());
+  const p = previousOpen(await loadPeriods(db), today);
+  if (!p) throw new HttpsError('failed-precondition', 'No period is in its catch-up week right now.');
+  const users = (await db.collection('users').where('active', '==', true).get()).docs.map((d) => ({ uid: d.id, ...d.data() }));
+  const people = users.filter(canSubmitExpenses);
+  const day = new Date(p.windowEndKey + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric' });
+  const name = p.label.split(' · ')[0];
+  const r = await notifyPeople(people, name + ' has ended · receipts due ' + day.split(',')[0],
+    'Still have receipts from ' + periodRange(p) + '? Add them by end of day ' + day + ' and choose ' + name + ' when the Hub asks which period. Then its report goes to finance.', {
+      speed: ACTION, path: '/expenses', topic: 'expenses', button: 'Add a receipt',
+      why: 'You got this because you can submit expenses.', throttleKey: 'period-ended-' + p.id,
+    });
+  return { ok: true, period: p.label, sent: r.sent ?? people.length };
+});
