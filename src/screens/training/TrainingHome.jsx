@@ -8,7 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useDialog } from '../../hooks/useDialog';
 import { useTight } from '../../hooks/usePageWidth';
 import { useTrainingDocs, DocCard, UploadModal, SECTION_NAMES, S } from '../../components/TrainingDocs';
-import { useTrainees, TraineeCard, StartTraineeModal, startsTrainees, useTrainingPlaces } from '../../components/Trainees';
+import { DEMO_TRAINEE, useTrainees, TraineeCard, StartTraineeModal, startsTrainees, useTrainingPlaces } from '../../components/Trainees';
 
 // Training, company-wide (21 Dec 2026, Brenner). The CIG Employee Handbook
 // first, for everyone; then a card for each restaurant the person has, which
@@ -31,7 +31,7 @@ export default function TrainingHome() {
   const places = useTrainingPlaces();
   const placeName = (id) => places.find((p) => p.id === id)?.label ?? '';
   const canStart = startsTrainees(user);
-  const activeOthers = trainees.others.filter((t) => t.status === 'active');
+  const activeOthers = [...trainees.others.filter((t) => t.status === 'active'), ...(DEMO_TRAINEE && new URLSearchParams(window.location.search).has('demo') ? [DEMO_TRAINEE] : [])];
   const finished = trainees.others.filter((t) => t.status === 'complete');
   const [showFinished, setShowFinished] = useState(false);
   const mine = brands.filter((b) => isLead || hasBrandAccess(user, b.id));

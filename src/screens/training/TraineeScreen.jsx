@@ -8,7 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useDialog } from '../../hooks/useDialog';
 import { PROGRAMS, allSkills } from '../../data/trainingPrograms';
 import { plainError } from '../../lib/errors';
-import { call, todayKey, addDays, weekOf, pretty, progressOf, mayStartAt, useTrainingPlaces, Bar, S } from '../../components/Trainees';
+import { DEMO_TRAINEE, DEMO_LOGS, call, todayKey, addDays, weekOf, pretty, progressOf, mayStartAt, useTrainingPlaces, Bar, S } from '../../components/Trainees';
 
 // One trainee (28 Dec 2026): their progress, this week's training days, the
 // daily log (Cameron's form, question for question) and finishing training.
@@ -30,8 +30,9 @@ export default function TraineeScreen() {
   const [changing, setChanging] = useState(false);
   const [open, setOpen] = useState(null);
 
-  useEffect(() => onSnapshot(doc(db, 'trainees', id), (s) => setT(s.exists() ? { id: s.id, ...s.data() } : null), () => setT(null)), [id]);
-  useEffect(() => onSnapshot(collection(db, 'trainees', id, 'logs'), (s) => setLogs(s.docs.map((d) => d.data()).sort((a, b) => b.date.localeCompare(a.date))), () => setLogs([])), [id]);
+  const demo = id === 'demo' && DEMO_TRAINEE;
+  useEffect(() => (demo ? setT(DEMO_TRAINEE) : onSnapshot(doc(db, 'trainees', id), (s) => setT(s.exists() ? { id: s.id, ...s.data() } : null), () => setT(null))), [id]);
+  useEffect(() => (demo ? setLogs(DEMO_LOGS) : onSnapshot(collection(db, 'trainees', id, 'logs'), (s) => setLogs(s.docs.map((d) => d.data()).sort((a, b) => b.date.localeCompare(a.date))), () => setLogs([]))), [id]);
   const placeName = (lid) => places.find((p) => p.id === lid)?.label ?? '';
 
   const p = t ? PROGRAMS[t.programId] : null;
@@ -64,8 +65,15 @@ export default function TraineeScreen() {
 
   return (
     <div style={P.page}>
-      <PageHeader back={{ to: '/training', label: 'Training' }} title={t.uid === user?.uid ? 'My training' : t.name} subtitle={p.title + ' · ' + placeName(t.locationId)} plainCase
+      <PageHeader back={{ to: '/training', label: 'Training' }} title={t.uid === user?.uid ? 'My training' : t.name} subtitle={p.title} plainCase
         actionLabel={runs && active ? '+ Log a training day' : undefined} onAction={() => startLog(null)} />
+
+      <div style={P.where}>
+        <span style={P.whereCell}><span style={P.whereLabel}>Training at</span><b>{placeName(t.locationId)}</b></span>
+        <span style={P.arrow}>→</span>
+        <span style={P.whereCell}><span style={P.whereLabel}>{active ? 'Will work at' : 'Works at'}</span><b>{placeName(active ? t.transferLocationId || t.locationId : t.finalLocationId || t.transferLocationId || t.locationId)}</b></span>
+        {manages && active ? <button style={{ ...P.link, marginLeft: 'auto' }} onClick={() => setChanging(true)}>Change</button> : null}
+      </div>
 
       <div style={P.card}>
         <div style={P.rowBetween}>
@@ -75,7 +83,7 @@ export default function TraineeScreen() {
         <div style={{ margin: '12px 0 6px' }}><Bar pct={active ? g.pct : 100} height={10} /></div>
         <div style={P.rowBetween}>
           <span style={S.muted}>{g.skills} of {g.total} skills covered</span>
-          <span style={S.muted}>Trainer: <b style={{ color: 'var(--text-primary)' }}>{t.trainerName || '—'}</b>{manages && active ? <> · <button style={P.link} onClick={() => setChanging(true)}>Change</button></> : null}</span>
+          <span style={S.muted}>Trainer: <b style={{ color: 'var(--text-primary)' }}>{t.trainerName || '—'}</b></span>
         </div>
         <div style={P.weeks}>
           {p.weeksList.map((w, i) => {
@@ -145,7 +153,7 @@ export default function TraineeScreen() {
 
       {logging ? <LogModal t={t} p={p} draft={logging} onClose={() => setLogging(null)} notify={notify} /> : null}
       {finishing ? <FinishModal t={t} places={places.filter((x) => mayStartAt(user, x.brandId, x.id, hasLocationAccess))} onClose={() => setFinishing(false)} notify={notify} /> : null}
-      {changing ? <TrainerModal t={t} people={(activeUsers ?? []).filter((u) => !u.isGhost && u.uid !== t.uid && u.role !== 'admin' && u.job !== 'Trainee' && (hasLocationAccess(u, t.brandId, t.locationId) || u.alsoJob?.locationId === t.locationId))} onClose={() => setChanging(false)} notify={notify} /> : null}
+      {changing ? <TrainerModal t={t} places={places} myPlaces={places.filter((x) => mayStartAt(user, x.brandId, x.id, hasLocationAccess))} people={(activeUsers ?? []).filter((u) => !u.isGhost && u.uid !== t.uid && u.role !== 'admin' && u.job !== 'Trainee' && (hasLocationAccess(u, t.brandId, t.locationId) || u.alsoJob?.locationId === t.locationId))} onClose={() => setChanging(false)} notify={notify} /> : null}
       {dialogNode}
     </div>
   );
@@ -201,7 +209,7 @@ function LogModal({ t, p, draft, onClose, notify }) {
 }
 
 function FinishModal({ t, places, onClose, notify }) {
-  const [loc, setLoc] = useState(places.find((x) => x.id === t.locationId)?.id ?? places[0]?.id ?? '');
+  const [loc, setLoc] = useState(t.transferLocationId || t.locationId || places[0]?.id || '');
   const [busy, setBusy] = useState(false);
   const g = progressOf(t);
   const save = async () => {
@@ -226,21 +234,29 @@ function FinishModal({ t, places, onClose, notify }) {
   );
 }
 
-function TrainerModal({ t, people, onClose, notify }) {
+function TrainerModal({ t, people, places, myPlaces, onClose, notify }) {
   const [uid, setUid] = useState(t.trainerUid);
+  const [loc, setLoc] = useState(t.locationId);
+  const [moveTo, setMoveTo] = useState(t.transferLocationId || t.locationId);
   const [busy, setBusy] = useState(false);
+  const changed = uid !== t.trainerUid || loc !== t.locationId || moveTo !== (t.transferLocationId || t.locationId);
   const save = async () => {
     setBusy(true);
-    try { await call('traineeUpdate')({ id: t.id, trainerUid: uid }); onClose(); } catch (err) { notify('Nothing was saved', plainError(err, 'Try again.')); } finally { setBusy(false); }
+    try { await call('traineeUpdate')({ id: t.id, trainerUid: uid, locationId: loc, transferLocationId: moveTo }); onClose(); } catch (err) { notify('Nothing was saved', plainError(err, 'Try again.')); } finally { setBusy(false); }
   };
   return createPortal(
     <div style={S.backdrop} onClick={() => !busy && onClose()}>
       <div style={S.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Change trainer">
-        <div style={S.modalTitle}>Change {t.name}'s trainer</div>
+        <div style={S.modalTitle}>Change {t.name}'s training</div>
+        <label style={S.label}>Training at</label>
+        <select style={S.input} value={loc} onChange={(e) => setLoc(e.target.value)}>{(myPlaces.some((x) => x.id === t.locationId) ? myPlaces : [places.find((x) => x.id === t.locationId), ...myPlaces].filter(Boolean)).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+        <label style={S.label}>Will work at after training</label>
+        <select style={S.input} value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>{places.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+        <label style={S.label}>Trainer</label>
         <select style={S.input} value={uid} onChange={(e) => setUid(e.target.value)}>{people.map((u) => <option key={u.uid} value={u.uid}>{u.name}{u.job ? ' · ' + u.job : ''}</option>)}</select>
         <div style={S.btnRow}>
           <button style={S.ghost} disabled={busy} onClick={onClose}>Cancel</button>
-          <button style={S.primary} disabled={busy || uid === t.trainerUid} onClick={save}>{busy ? 'Saving…' : 'Change trainer'}</button>
+          <button style={S.primary} disabled={busy || !changed} onClick={save}>{busy ? 'Saving…' : 'Save changes'}</button>
         </div>
       </div>
     </div>,
@@ -251,6 +267,10 @@ function TrainerModal({ t, people, onClose, notify }) {
 const P = {
   page: { padding: '40px max(22px, min(48px, 4vw)) 56px', maxWidth: 1180 },
   card: { background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 24, padding: '16px 18px', marginBottom: 12, boxShadow: 'var(--shadow-md)' },
+  where: { display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', background: 'var(--bg-card)', border: '1px solid var(--glass-edge)', borderRadius: 24, padding: '14px 18px', marginBottom: 12, boxShadow: 'var(--shadow-md)', color: 'var(--text-primary)', fontSize: 15 },
+  whereCell: { display: 'flex', flexDirection: 'column', gap: 2 },
+  whereLabel: { fontSize: 12, fontWeight: 700, color: 'var(--text-tertiary)' },
+  arrow: { fontSize: 20, color: 'var(--text-tertiary)' },
   rowBetween: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' },
   big: { display: 'block', fontSize: 22, fontWeight: 800, letterSpacing: -0.3, color: 'var(--text-primary)' },
   of: { fontSize: 15, fontWeight: 600, color: 'var(--text-secondary)' },

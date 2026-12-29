@@ -15,6 +15,18 @@ import { plainError } from '../lib/errors';
 // Trainees (28 Dec 2026, Brenner and Cameron): who's in training, their
 // trainer and how far along they are. Started by the GM or AGM there, Ronnie,
 // Cameron (a GM) or an admin - not executives. Written by functions/trainees.js.
+// PREVIEW ONLY (local dev): a made-up trainee for walking through the screens.
+export const DEMO_TRAINEE = import.meta.env.DEV ? {
+  id: 'demo', uid: 'demo-uid', name: 'Jordan Ellis', programId: 'manager', brandId: 'taste', locationId: 'taste-starkville', transferLocationId: 'sKJwgAZIDSVblXopvLPP',
+  trainerUid: 'demo-trainer', trainerName: 'Cameron McQueen', startDate: '2026-12-07', status: 'active', daysLogged: 13,
+  skillsDone: { 'W1: Tech Stack': true, 'W1: Nightly Report & Safe': true, 'W1: OpenTable & Reservations': true, 'W1: Host Stand': true, 'W1: Gift Cards & To-Go': true, 'W1: Private Dining': true, 'W2: Inventory': true, 'W2: Bank Run & Change Orders': true, 'W2: Table Setting & Marking': true, 'W2: Hosting with Trainer': true, 'W3: Receiving Liquor Orders': true },
+  schedule: { '2026-12-28': { days: ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-02'], shifts: { '2026-12-28': '10 AM – 4 PM' } } },
+} : null;
+export const DEMO_LOGS = import.meta.env.DEV ? [
+  { date: '2026-12-28', week: 3, managerShift: '10 AM – 4 PM', trainerShift: '12 PM – Close', focus: ['Opening', 'Lunch Floor', 'Afternoon & Cuts'], skills: ['Receiving Liquor Orders'], otherFocus: '', notes: 'Ran the lunch floor on her own after 12:30. Needs more reps on cuts.', additional: '', byName: 'Cameron McQueen' },
+  { date: '2026-12-26', week: 3, managerShift: '4 PM – Close', trainerShift: '4 PM – Close', focus: ['Dinner Floor', 'Closing'], skills: [], otherFocus: 'Private party of 40', notes: 'Strong close. Counted the safe with me.', additional: '', byName: 'Cameron McQueen' },
+] : [];
+
 export const call = (name, timeout) => httpsCallable(getFunctions(undefined, 'us-central1'), name, timeout ? { timeout } : undefined);
 export const todayKey = () => {
   const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
@@ -83,7 +95,8 @@ export function TraineeCard({ t, placeName, self = false }) {
         <span style={S.tName}>{self ? 'My training' : t.name}</span>
         <span style={{ ...S.tag, ...(done ? S.tagDone : {}) }}>{done ? 'Complete' : 'Week ' + g.week + ' of 6'}</span>
       </span>
-      <span style={S.muted}>{PROGRAMS[t.programId]?.title} · {placeName(t.locationId)}{self ? '' : ' · trainer ' + (t.trainerName || '—')}</span>
+      <span style={S.muted}>{PROGRAMS[t.programId]?.title} · {placeName(t.locationId)}{t.transferLocationId && t.transferLocationId !== t.locationId ? ' → ' + placeName(t.transferLocationId) : ''}</span>
+      {self ? null : <span style={{ ...S.muted, margin: 0 }}>Trainer: {t.trainerName || '—'}</span>}
       <span style={{ width: '100%', marginTop: 10 }}><Bar pct={done ? 100 : g.pct} /></span>
       <span style={{ ...S.muted, fontSize: 12 }}>{g.days} of {g.target} training days · {g.skills} of {g.total} skills</span>
     </button>
@@ -100,6 +113,8 @@ export function StartTraineeModal({ onClose, notify, onMade }) {
   const { user, activeUsers, hasLocationAccess } = useAuth();
   const places = useTrainingPlaces().filter((p) => mayStartAt(user, p.brandId, p.id, hasLocationAccess));
   const [loc, setLoc] = useState(places[0]?.id ?? '');
+  const allPlaces = useTrainingPlaces();
+  const [moveTo, setMoveTo] = useState('');
   const [uid, setUid] = useState('');
   const [trainerUid, setTrainerUid] = useState('');
   const [start, setStart] = useState(todayKey());
@@ -112,7 +127,7 @@ export function StartTraineeModal({ onClose, notify, onMade }) {
     if (!loc || !uid || !trainerUid) return notify('A few things missing', 'Pick the location, the person and their trainer.');
     setBusy(true);
     try {
-      const r = await call('traineeStart')({ uid, programId: 'manager', locationId: loc, trainerUid, startDate: start });
+      const r = await call('traineeStart')({ uid, programId: 'manager', locationId: loc, transferLocationId: moveTo || loc, trainerUid, startDate: start });
       onClose();
       onMade?.(r.data.id);
     } catch (err) {
@@ -130,6 +145,11 @@ export function StartTraineeModal({ onClose, notify, onMade }) {
         <label style={S.label}>Training at</label>
         <select style={S.input} value={loc} onChange={(e) => { setLoc(e.target.value); setTrainerUid(''); }}>
           {places.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+        </select>
+        <label style={S.label}>Will work at after training</label>
+        <select style={S.input} value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
+          <option value="">Same place they train</option>
+          {allPlaces.filter((p) => p.id !== loc).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
         </select>
         <label style={S.label}>Trainee</label>
         <select style={S.input} value={uid} onChange={(e) => setUid(e.target.value)}>

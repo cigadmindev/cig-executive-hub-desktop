@@ -4,7 +4,9 @@
 //   traineeStart     GMs and AGMs (at that location), Ronnie, Cameron and
 //                    admins start a trainee: an existing Hub person, the
 //                    program, the location, the trainer and a start date.
-//   traineeUpdate    the same people change the trainer.
+//   traineeUpdate    the same people change the trainer, where they train,
+//                    or where they'll work afterwards (a trainee can train
+//                    at one restaurant until theirs opens).
 //   traineeSchedule  the trainer (or those managers) ticks the week's
 //                    training days.
 //   traineeLog       the daily log, Cameron's form question for question. Filed
@@ -155,13 +157,15 @@ async function certificatePdf(t, where, done) {
 // ---- Callables ----
 exports.traineeStart = onCall({ timeoutSeconds: 60 }, async (request) => {
   const me = await requireLive(request);
-  const { uid, programId, locationId, trainerUid, startDate } = request.data || {};
+  const { uid, programId, locationId, trainerUid, startDate, transferLocationId } = request.data || {};
   const p = PROGRAMS[programId];
   if (!p) throw new HttpsError('invalid-argument', 'Which program?');
   const brandId = await R.brandForLocation(locationId);
   if (!brandId) throw new HttpsError('invalid-argument', 'Which location?');
   if (!mayStart(me, brandId, locationId)) throw new HttpsError('permission-denied', 'Trainees are started by the GM or AGM there, Ronnie, Cameron or an admin.');
   if (!isDate(startDate)) throw new HttpsError('invalid-argument', 'When do they start?');
+  const moveTo = transferLocationId || locationId;
+  if (!(await R.brandForLocation(moveTo))) throw new HttpsError('invalid-argument', "Where will they work after training?");
   const who = await person(uid);
   const trainer = await person(trainerUid);
   if (who.uid === trainer.uid) throw new HttpsError('invalid-argument', "A trainee can't be their own trainer.");
@@ -169,7 +173,7 @@ exports.traineeStart = onCall({ timeoutSeconds: 60 }, async (request) => {
   if (!dup.empty) throw new HttpsError('already-exists', who.name + ' is already in training.');
   const ref = db().collection(COL).doc();
   const t = {
-    uid: who.uid, name: who.name ?? '', programId, brandId, locationId,
+    uid: who.uid, name: who.name ?? '', programId, brandId, locationId, transferLocationId: moveTo,
     trainerUid: trainer.uid, trainerName: trainer.name ?? '', startDate, status: 'active',
     daysLogged: 0, skillsDone: {}, schedule: {}, lastLogDate: null,
     driveFolderId: null, driveFolderUrl: null,
@@ -183,7 +187,7 @@ exports.traineeStart = onCall({ timeoutSeconds: 60 }, async (request) => {
   } catch (e) { console.error('trainee folder: ' + e.message); }
   await ref.set(t);
   const where = await R.locationName(locationId);
-  await notifyPeople([trainer], "You're training " + t.name, p.title + ' at ' + where + ', starting ' + pretty(startDate) + '. Each Monday, tick their training days; after each one, fill in the daily log.', {
+  await notifyPeople([trainer], "You're training " + t.name, p.title + ' at ' + where + (moveTo !== locationId ? ' (then moving to ' + (await R.locationName(moveTo)) + ')' : '') + ', starting ' + pretty(startDate) + '. Each Monday, tick their training days; after each one, fill in the daily log.', {
     speed: ACTION, topic: 'training', path: pathFor(ref.id), button: 'Open their training', why: (me.name ?? 'A manager') + ' made you their trainer.',
   });
   return { ok: true, id: ref.id };
@@ -191,12 +195,30 @@ exports.traineeStart = onCall({ timeoutSeconds: 60 }, async (request) => {
 
 exports.traineeUpdate = onCall(async (request) => {
   const me = await requireLive(request);
-  const { id, trainerUid } = request.data || {};
+  const { id, trainerUid, locationId, transferLocationId } = request.data || {};
   const { ref, t } = await load(id);
-  if (!mayStart(me, t.brandId, t.locationId)) throw new HttpsError('permission-denied', 'Only the GM or AGM there, Ronnie, Cameron or an admin can change the trainer.');
-  const trainer = await person(trainerUid);
-  if (trainer.uid === t.uid) throw new HttpsError('invalid-argument', "A trainee can't be their own trainer.");
-  await ref.update({ trainerUid: trainer.uid, trainerName: trainer.name ?? '' });
+  if (!mayStart(me, t.brandId, t.locationId)) throw new HttpsError('permission-denied', 'Only the GM or AGM there, Ronnie, Cameron or an admin can change this.');
+  const up = {};
+  if (locationId && locationId !== t.locationId) {
+    const b = await R.brandForLocation(locationId);
+    if (!b) throw new HttpsError('invalid-argument', 'Which location?');
+    if (!mayStart(me, b, locationId)) throw new HttpsError('permission-denied', "You can't move a trainee to a location that isn't yours.");
+    Object.assign(up, { locationId, brandId: b });
+  }
+  if (transferLocationId && transferLocationId !== t.transferLocationId) {
+    if (!(await R.brandForLocation(transferLocationId))) throw new HttpsError('invalid-argument', 'Where will they work after training?');
+    up.transferLocationId = transferLocationId;
+  }
+  const newTrainer = trainerUid && trainerUid !== t.trainerUid;
+  let trainer = null;
+  if (newTrainer) {
+    trainer = await person(trainerUid);
+    if (trainer.uid === t.uid) throw new HttpsError('invalid-argument', "A trainee can't be their own trainer.");
+    Object.assign(up, { trainerUid: trainer.uid, trainerName: trainer.name ?? '' });
+  }
+  if (!Object.keys(up).length) return { ok: true };
+  await ref.update(up);
+  if (!newTrainer) return { ok: true };
   await notifyPeople([trainer], "You're training " + t.name, 'You are now their trainer for ' + PROGRAMS[t.programId].title + '.', {
     speed: ACTION, topic: 'training', path: pathFor(ref.id), button: 'Open their training', why: (me.name ?? 'A manager') + ' made you their trainer.',
   });
