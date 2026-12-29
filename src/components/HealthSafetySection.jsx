@@ -6,6 +6,7 @@ import { db } from '../firebaseConfig';
 import { modalBackdrop, modalSurface } from '../theme/modal';
 import { segTrack, segItem, segItemOn } from '../theme/segmented';
 import { plainError } from '../lib/errors';
+import ServSafeCard from './ServSafeCard';
 
 // Health & safety records (Dec 2026, Brenner): each location's health
 // inspections, pest control and grease trap visits, newest first, on its
@@ -189,6 +190,8 @@ export default function HealthSafetySection({ brandId, locationId, contacts, can
           );
         })}
       </div>
+
+      <ServSafeCard brandId={brandId} locationId={locationId} canEdit={canEdit} notify={notify} confirm={confirm} />
 
       {logging ? createPortal(
         <div style={s.backdrop} onClick={() => !busy && setLogging(null)}>

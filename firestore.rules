@@ -988,6 +988,25 @@ service cloud.firestore {
       allow read: if isAdminOrExecutive() || (isSignedIn() && resource.data.brandId in myBrands() && matrixRow() != 'review');
       allow write: if false;
     }
+    match /safetyServsafe/{id} {
+      allow read: if isAdminOrExecutive() || (isSignedIn() && resource.data.brandId in myBrands() && matrixRow() != 'review');
+      allow write: if false;
+    }
+    // Trainees (28 Dec 2026): the trainee, their trainer, the GM/AGM with
+    // that restaurant, Ronnie, executives and admins. Written only by the
+    // server (functions/trainees.js).
+    match /trainees/{id} {
+      allow read: if isLive() && (isAdminOrExecutive() || resource.data.uid == request.auth.uid || resource.data.trainerUid == request.auth.uid
+        || (matrixRow() in ['gm', 'agm', 'coo'] && resource.data.brandId in myBrands()));
+      allow write: if false;
+      match /logs/{d} {
+        allow read: if isLive() && (isAdminOrExecutive()
+          || get(/databases/$(database)/documents/trainees/$(id)).data.uid == request.auth.uid
+          || get(/databases/$(database)/documents/trainees/$(id)).data.trainerUid == request.auth.uid
+          || (matrixRow() in ['gm', 'agm', 'coo'] && get(/databases/$(database)/documents/trainees/$(id)).data.brandId in myBrands()));
+        allow write: if false;
+      }
+    }
     match /safetySettings/{locationId} {
       allow read: if isAdminOrExecutive() || (isSignedIn() && resource.data.brandId in myBrands() && matrixRow() != 'review');
       allow write: if false;

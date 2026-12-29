@@ -11,9 +11,14 @@
 //                      often pest control and the grease trap are due.
 //   safetyRemoveVisit  admins only: take off a visit logged by mistake (the
 //                      Drive file stays).
+//   safetyServsafeSave / safetyServsafeRemove (28 Dec 2026): each manager's
+//                      ServSafe certificate - who, when it runs out, a copy
+//                      (Operations › Health & Safety Records › ServSafe).
 //   safetyWatch        09:00 every day: a pest control or grease trap visit
 //                      past due, or a failed inspection not marked fixed →
 //                      the GM. Still not dealt with 3 days later → Ronnie.
+//                      A ServSafe certificate 30 days from running out →
+//                      the GM once; run out → the GM, then Ronnie 3 days on.
 //
 // Everything is written here, not from the browser, so the rules only ever
 // let people read their own restaurants' records.
@@ -199,6 +204,61 @@ exports.safetySaveSettings = onCall(async (request) => {
   return { ok: true };
 });
 
+// ServSafe (28 Dec 2026, Brenner): every manager's certificate, ready for
+// the inspector. A new certificate for the same person replaces the old
+// record (the old file stays in Drive).
+const SERVSAFE = 'safetyServsafe';
+exports.safetyServsafeSave = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async (request) => {
+  const me = await requireLive(request);
+  const { id, locationId, personName, personUid, expires, file } = request.data || {};
+  const brandId = await where(locationId);
+  await mayEdit(me, brandId, locationId);
+  const name = text(personName, 80);
+  if (!name) throw new HttpsError('invalid-argument', "Whose certificate is it?");
+  if (typeof expires !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(expires)) throw new HttpsError('invalid-argument', 'When does it run out?');
+  const db = admin.firestore();
+  let fileUrl = null;
+  let fileName = null;
+  if (file && typeof file.dataBase64 === 'string') {
+    const bytes = Buffer.from(file.dataBase64, 'base64');
+    if (!bytes.length || bytes.length > MAX_BYTES) throw new HttpsError('invalid-argument', 'Use a photo or PDF under 7 MB.');
+    const d = await drive();
+    const ops = await operationsFolder(d, locationId);
+    const top = await ensureChild(d, ops, 'Health & Safety Records');
+    const sub = await ensureChild(d, top, 'ServSafe');
+    const ext = (String(file.name ?? '').match(/\.[A-Za-z0-9]{1,5}$/) ?? [''])[0];
+    fileName = ('ServSafe - ' + name + ' - expires ' + expires).replace(/[\\/:*?"<>|]/g, '') + ext;
+    const made = await d.files.create({
+      requestBody: { name: fileName, parents: [sub], appProperties: { addedByName: String(me.name ?? '').slice(0, 100) } },
+      media: { mimeType: typeof file.mimeType === 'string' && file.mimeType ? file.mimeType : 'application/octet-stream', body: Readable.from(bytes) },
+      fields: 'id, webViewLink', supportsAllDrives: true,
+    });
+    fileUrl = made.data.webViewLink;
+  }
+  const rec = { brandId, locationId, personName: name, personUid: typeof personUid === 'string' ? personUid : null, expires, loggedByName: me.name ?? '', loggedAt: Date.now() };
+  if (fileUrl) Object.assign(rec, { fileUrl, fileName });
+  if (id) {
+    const ref = db.collection(SERVSAFE).doc(String(id));
+    const cur = await ref.get();
+    if (!cur.exists || cur.data().locationId !== locationId) throw new HttpsError('not-found', 'That certificate is no longer here.');
+    await ref.update(rec);
+    await resolveRef('servsafe/' + id, me.name ?? null);
+    return { ok: true, id };
+  }
+  const ref = await db.collection(SERVSAFE).add({ fileUrl: null, fileName: null, ...rec });
+  return { ok: true, id: ref.id };
+});
+exports.safetyServsafeRemove = onCall(async (request) => {
+  const me = await requireLive(request);
+  const ref = admin.firestore().collection(SERVSAFE).doc(String((request.data || {}).id || ''));
+  const snap = await ref.get();
+  if (!snap.exists) return { ok: true };
+  await mayEdit(me, snap.data().brandId, snap.data().locationId);
+  await ref.delete();
+  await resolveRef('servsafe/' + ref.id, me.name ?? null);
+  return { ok: true };
+});
+
 exports.safetyRemoveVisit = onCall(async (request) => {
   const me = await requireLive(request);
   if (me.role !== 'admin') throw new HttpsError('permission-denied', 'Only admins can take a visit off.');
@@ -255,6 +315,28 @@ exports.safetyWatch = onSchedule({ schedule: '0 9 * * *', timeZone: ZONE, secret
       await alertStep(db, 'due-' + cfg.locationId + '-' + kind + '-' + due, users, cfg.brandId, cfg.locationId, place,
         KINDS[kind].label + ' past due · ' + place, 'It was due ' + pretty(due) + ' (every ' + every + ' days). Log the visit in the Hub once it has been done.',
         'safety/' + cfg.locationId + '/' + kind);
+    }
+  }
+
+  // ServSafe: 30 days out → the GM once; run out → GM, then Ronnie.
+  const certs = await db.collection(SERVSAFE).get();
+  for (const c of certs.docs) {
+    const x = c.data();
+    const place = await R.locationName(x.locationId);
+    if (today > x.expires) {
+      await alertStep(db, 'servsafe-out-' + c.id + '-' + x.expires, users, x.brandId, x.locationId, place,
+        'ServSafe ran out · ' + x.personName + ' · ' + place, x.personName + "'s ServSafe certificate ran out on " + pretty(x.expires) + '. Add the renewed one in the Hub.', 'servsafe/' + c.id);
+    } else if (addDays(today, 30) >= x.expires) {
+      const key = 'servsafe-soon-' + c.id + '-' + x.expires;
+      const aRef = db.collection(ALERTS).doc(key);
+      if (!(await aRef.get()).exists) {
+        const lead = R.leadAt(users, x.brandId, x.locationId);
+        await notifyPeople(lead.people, 'ServSafe runs out soon · ' + x.personName, x.personName + "'s ServSafe certificate runs out " + pretty(x.expires) + '. Book the renewal, then add the new certificate in the Hub.', {
+          speed: ACTION, topic: 'safety', ref: 'servsafe/' + c.id, path: pathFor(x.brandId, x.locationId), button: 'Open Health & safety',
+          why: 'You got this because ' + lead.why + ' ' + place + '.', throttleKey: key,
+        });
+        await aRef.set({ locationId: x.locationId, brandId: x.brandId, gmAt: Date.now(), cooAt: Date.now() });
+      }
     }
   }
 

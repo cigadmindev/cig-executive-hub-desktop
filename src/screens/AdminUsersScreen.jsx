@@ -14,6 +14,7 @@ import { useDialog } from '../hooks/useDialog';
 import PageHeader from '../components/PageHeader';
 import Icon from '../components/Icon';
 import { plainError } from '../lib/errors';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { useIsNarrow } from '../hooks/useIsNarrow';
 import { useTight } from '../hooks/usePageWidth';
 import { segTrack, segItem, segItemOn, chipOn } from '../theme/segmented';
@@ -309,6 +310,24 @@ export default function AdminUsersScreen() {
     });
   };
 
+  // Drive access (28 Dec 2026): new logins get Viewer on their folders by
+  // themselves; this runs it again (logins made before, or after a change).
+  const handleGrantDrive = (uid, targetName) =>
+    confirm({
+      title: `Give ${targetName} Drive access?`,
+      body: 'View and download only, never upload. Only the folders their job and locations already open in the Hub. Takes up to a minute.',
+      confirmLabel: 'Give access',
+      onConfirm: async () => {
+        try {
+          const r = await httpsCallable(getFunctions(undefined, 'us-central1'), 'grantDriveAccess', { timeout: 540000 })({ uid });
+          const x = r.data || {};
+          notify('Drive access given', x.skipped ? 'Not needed: ' + x.skipped + '.' : `${x.granted ?? 0} folder${x.granted === 1 ? '' : 's'} shared as Viewer${x.already ? `, ${x.already} they already had` : ''}${x.failed ? `. ${x.failed} could not be shared; try again.` : '.'}`);
+        } catch (err) {
+          notify('Nothing was changed', plainError(err, 'Try again.'));
+        }
+      },
+    });
+
   const handleDeactivate = (uid, targetName) => {
     confirm({
       title: `Deactivate ${targetName}?`,
@@ -558,6 +577,11 @@ export default function AdminUsersScreen() {
                                         <button style={styles.actionButton} onClick={() => openEdit(item)}>
                                           Edit access
                                         </button>
+                                        {item.active && item.role !== 'admin' ? (
+                                          <button style={styles.actionButton} onClick={() => handleGrantDrive(item.uid, item.name)}>
+                                            Give Drive access
+                                          </button>
+                                        ) : null}
                                         <button style={styles.actionButton} onClick={() => handleSendWelcome(item.email, item.name)}>
                                           Send welcome link
                                         </button>

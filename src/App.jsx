@@ -116,6 +116,7 @@ const TrainingScreen = lazyPage(() => import('./screens/training/TrainingScreen'
 const TrainingEditor = lazyPage(() => import('./screens/editor/TrainingEditor'));
 // Training, company-wide (21 Dec 2026): the handbook, then each restaurant.
 const TrainingHome = lazyPage(() => import('./screens/training/TrainingHome'));
+const TraineeScreen = lazyPage(() => import('./screens/training/TraineeScreen'));
 const HubEditorScreen = lazyPage(() => import('./screens/editor/HubEditorScreen'));
 const RestaurantsEditor = lazyPage(() => import('./screens/editor/RestaurantsEditor'));
 const EditorHistoryScreen = lazyPage(() => import('./screens/editor/HistoryScreen'));
@@ -208,6 +209,7 @@ function Gate() {
         <Route path="/admin/email-preview" element={<EmailPreviewScreen />} />
         <Route path="/training" element={<TrainingHome />} />
         <Route path="/training/taste" element={<TrainingScreen />} />
+        <Route path="/training/trainees/:id" element={<TraineeScreen />} />
         <Route path="/admin/editor/training" element={<TrainingEditor />} />
         <Route path="/admin/editor" element={<HubEditorScreen />} />
         <Route path="/admin/editor/restaurants" element={<RestaurantsEditor />} />

@@ -385,3 +385,5 @@ Object.assign(exports, require('./hubEditor'));
 Object.assign(exports, require('./training'));
 Object.assign(exports, require('./safetyRecords'));
 Object.assign(exports, require('./trainingDocs'));
+Object.assign(exports, require('./trainees'));
+Object.assign(exports, require('./driveGrant'));
