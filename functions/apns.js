@@ -17,10 +17,18 @@ const HOSTS = ['https://api.push.apple.com', 'https://api.sandbox.push.apple.com
 let cfg = null; let cfgAt = 0;
 let jwt = null; let jwtAt = 0;
 
+// The key as Apple's .p8 file has it, rebuilt if its line breaks were lost
+// when it was pasted into the Firebase console (30 Dec 2026).
+function pem(k) {
+  if (!k) return k;
+  const body = String(k).replace(/\\n/g, '\n').replace(/-----(BEGIN|END) PRIVATE KEY-----/g, '').replace(/\s+/g, '');
+  return '-----BEGIN PRIVATE KEY-----\n' + (body.match(/.{1,64}/g) ?? []).join('\n') + '\n-----END PRIVATE KEY-----\n';
+}
+
 async function config() {
   if (cfg && Date.now() - cfgAt < 10 * 60 * 1000) return cfg;
   const snap = await admin.firestore().collection('serverSecrets').doc('apns').get();
-  cfg = snap.exists ? snap.data() : null;
+  cfg = snap.exists ? { ...snap.data(), key: pem(snap.data().key) } : null;
   cfgAt = Date.now();
   return cfg;
 }
